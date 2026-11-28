@@ -38,6 +38,7 @@ uv add 'antt-fetcher[analysis]' --index https://index.quantilica.com/simple/
 quantilica antt list
 
 # Catálogo completo (R1 + listados) e descoberta de novidades na fonte
+# (o discover tem prazo total de 300 s e sai 1 com mensagem se a fonte não responder)
 quantilica antt catalogo fiscalizacao
 quantilica antt discover
 

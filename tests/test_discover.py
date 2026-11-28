@@ -225,7 +225,7 @@ def test_mensagem_nao_respondeu_para_tempo_e_conexao() -> None:
     mensagem = str(info.value)
     assert "não respondeu ao package_search" in mensagem
     assert "dados.antt.gov.br" in mensagem
-    assert "150 s" in mensagem
+    assert "120 s" in mensagem
     assert "ReadTimeout" in mensagem
     assert "inválida" not in mensagem
 
@@ -293,3 +293,19 @@ def test_http_403_e_recusa_nao_repete() -> None:
     with pytest.raises(DiscoverError, match="recusou o package_search .HTTP 403"):
         _discover(handler, Relogio())
     assert len(chamadas) == 1
+
+
+@pytest.mark.parametrize("count", [None, "muitos", [1], {}], ids=str)
+def test_count_malformado_e_resposta_invalida(count: object) -> None:
+    """``count`` nulo ou não numérico não vira ``TypeError`` com traceback."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        corpo = {
+            "success": True,
+            "result": {"count": count, "results": [{"name": "x"}]},
+        }
+        return httpx2.Response(200, json=corpo)
+
+    with pytest.raises(DiscoverError, match="resposta inválida.*count") as info:
+        _discover(handler, Relogio())
+    assert isinstance(info.value, DiscoverError)

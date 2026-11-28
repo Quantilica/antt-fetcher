@@ -11,7 +11,7 @@ ANTT_CKAN_URL = "https://dados.antt.gov.br"
 # O cliente padrão (180 s x 5 tentativas, pausa de ``Retry-After`` sem teto) não
 # tinha limite total.
 DISCOVER_DEADLINE = 300.0
-DISCOVER_TIMEOUT = 150.0
+DISCOVER_TIMEOUT = 120.0
 DISCOVER_ATTEMPTS = 2
 DISCOVER_PAUSE_MAX = 30.0
 

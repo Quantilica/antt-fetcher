@@ -86,8 +86,11 @@ def fetch_packages(
     pausa entre tentativas, inclusive a do ``Retry-After``, não passa de
     ``pause_max`` nem do que resta do prazo. O tempo limite do cliente vale por
     fase; o corpo é lido em fluxo, de modo que uma resposta que pinga devagar
-    estoura o prazo entre dois pedaços. O que sobra: uma única leitura parada pode
-    passar do prazo em até o tempo limite por fase do cliente.
+    estoura o prazo entre dois pedaços. O que sobra: o prazo só é conferido entre
+    leituras, e uma tentativa pode ficar parada em até três fases seguidas
+    (conexão, cabeçalhos e primeira leitura do corpo), cada uma até o tempo limite
+    por fase; o pior caso é o prazo mais três vezes esse tempo (~480 s com 300 s e
+    120 s).
 
     Raises:
         DiscoverError: Prazo esgotado, fonte que não respondeu, consulta recusada
@@ -172,7 +175,11 @@ def fetch_packages(
             break
         packages.extend(results)
         start_row += len(results)
-        if start_row >= int(result.get("count", len(results))):
+        try:
+            count = int(result.get("count", len(results)))
+        except (TypeError, ValueError) as exc:
+            raise _invalid(f"count não é um número: {result.get('count')!r}") from exc
+        if start_row >= count:
             break
     return packages
 
