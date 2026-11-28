@@ -106,8 +106,10 @@ class AnttDataset:
         group: Grupo (domínio) canônico.
         title: Título do pacote.
         tier: ``r1`` (baixa hoje) ou ``listed`` (listado; download em release futura).
-        n_csv: Recursos CSV no snapshot de 2026-11-03.
-        n_json: Recursos JSON no snapshot de 2026-11-03.
+        n_csv: Recursos CSV no snapshot de 2026-11-03 (12 pacotes que cresceram
+            foram atualizados em 2026-11-28). Só informativo: o ``discover`` o
+            compara com a fonte; o ``sync`` e o ``check`` listam pelo CKAN.
+        n_json: Recursos JSON no snapshot, como ``n_csv``.
         n_other: Arquivos de dados fora do CKAN (ex.: XLSX do gov.br).
         note: Observação (volume, ausência de CSV/JSON etc.).
     """
