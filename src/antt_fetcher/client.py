@@ -46,10 +46,10 @@ class AnttClient:
         """Cliente do ``discover``, com tempo e tentativas limitados.
 
         Parte do cliente padrão do host (ou de ``client``) e só reduz: o tempo
-        limite por chamada vai a no máximo ``DISCOVER_TIMEOUT`` e as tentativas a
-        no máximo ``DISCOVER_ATTEMPTS`` (valores menores vindos de
-        ``QUANTILICA_HTTP_*`` valem). Assim a descoberta termina em minutos, com
-        a fonte no ar ou fora, em vez de esgotar o limite de execução.
+        limite por fase da conexão vai a no máximo ``DISCOVER_TIMEOUT`` e as
+        tentativas por página a no máximo ``DISCOVER_ATTEMPTS`` (valores menores
+        vindos de ``QUANTILICA_HTTP_*`` valem). O prazo total do comando é
+        aplicado por :func:`antt_fetcher.discover.fetch_packages`.
         """
         http = client or _default_http_client()
         http.timeout = min(float(http.timeout), DISCOVER_TIMEOUT)

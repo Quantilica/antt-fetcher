@@ -4,12 +4,16 @@ from __future__ import annotations
 
 ANTT_CKAN_URL = "https://dados.antt.gov.br"
 
-# Orçamento do ``discover``: uma única chamada (``package_search``), no pior caso
-# ``DISCOVER_ATTEMPTS`` tentativas de ``DISCOVER_TIMEOUT`` s cada (~5 min), bem
-# abaixo do limite de execução de 10 min. O cliente padrão (180 s x 5 tentativas)
-# chegava a 15 min numa fonte que não responde.
+# Orçamento do ``discover`` (``package_search``): prazo total medido por relógio
+# para o comando inteiro (todas as páginas e tentativas), tempo limite de cada fase
+# da conexão (conexão, escrita, cada leitura), número máximo de tentativas por
+# página e teto da pausa entre tentativas (inclusive a pedida por ``Retry-After``).
+# O cliente padrão (180 s x 5 tentativas, pausa de ``Retry-After`` sem teto) não
+# tinha limite total.
+DISCOVER_DEADLINE = 300.0
 DISCOVER_TIMEOUT = 150.0
 DISCOVER_ATTEMPTS = 2
+DISCOVER_PAUSE_MAX = 30.0
 
 GROUPS_LIST = [
     "rodovias",
