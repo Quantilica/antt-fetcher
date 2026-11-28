@@ -63,3 +63,19 @@ def test_aliases_resolve_to_group_not_characters() -> None:
     for alias, canon in GROUP_ALIASES.items():
         assert fetcher.resolve_groups([alias]) == canon
         assert all(group in GROUPS for group in canon)
+
+
+def test_discover_com_fonte_fora_sai_1_com_mensagem(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Falha do CKAN no ``discover`` é saída 1 e mensagem no erro, sem traceback."""
+    from antt_fetcher import discover as discover_mod
+
+    def falha(*args: object, **kwargs: object) -> None:
+        raise discover_mod.DiscoverError("CKAN da ANTT não respondeu ao package_search")
+
+    monkeypatch.setattr(discover_mod, "discover", falha)
+    result = CliRunner().invoke(app, ["discover", "--json"])
+    assert result.exit_code == 1
+    assert "CKAN da ANTT não respondeu" in result.output
+    assert "Traceback" not in result.output

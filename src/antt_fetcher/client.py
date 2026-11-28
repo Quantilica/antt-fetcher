@@ -12,7 +12,7 @@ from quantilica.core.http import HttpClient, resolve_verify_from_env
 from quantilica.core.logging import get_logger
 from quantilica.core.storage import ExpectedFormat, expected_format_for_path
 
-from .constants import ANTT_CKAN_URL
+from .constants import ANTT_CKAN_URL, DISCOVER_ATTEMPTS, DISCOVER_TIMEOUT
 
 logger = get_logger(__name__)
 
@@ -40,6 +40,21 @@ class AnttClient:
         self.client = client or _default_http_client()
         self.logger = logger or get_logger(__name__)
         self.ckan = CkanClient(base_url, client=self.client, logger=self.logger)
+
+    @classmethod
+    def for_discovery(cls, client: HttpClient | None = None) -> AnttClient:
+        """Cliente do ``discover``, com tempo e tentativas limitados.
+
+        Parte do cliente padrão do host (ou de ``client``) e só reduz: o tempo
+        limite por chamada vai a no máximo ``DISCOVER_TIMEOUT`` e as tentativas a
+        no máximo ``DISCOVER_ATTEMPTS`` (valores menores vindos de
+        ``QUANTILICA_HTTP_*`` valem). Assim a descoberta termina em minutos, com
+        a fonte no ar ou fora, em vez de esgotar o limite de execução.
+        """
+        http = client or _default_http_client()
+        http.timeout = min(float(http.timeout), DISCOVER_TIMEOUT)
+        http.attempts = min(int(http.attempts), DISCOVER_ATTEMPTS)
+        return cls(client=http)
 
     def package_show(self, package_id: str) -> dict[str, Any]:
         """Fetch package details from ANTT CKAN."""

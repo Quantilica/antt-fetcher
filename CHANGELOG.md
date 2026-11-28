@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Corrigido
+
+- `discover`: deixa de poder ficar parado por 15 minutos. Usava o cliente padrão do host (tempo limite de 180 s por chamada, 5 tentativas), de modo que uma só chamada ao `package_search` que não respondesse esgotava ~15 min, mais que o limite de execução de 10 min de uma rotina periódica. O CKAN da ANTT, atrás de um firewall de aplicação, tem latência muito variável (medida em 28/11: de 8 s a 90 s por chamada, uma `status_show` estourou 90 s). O `discover` agora usa `AnttClient.for_discovery()`: no máximo 150 s por chamada e 2 tentativas (pior caso ~5 min, para uma única chamada `package_search` com `rows=1000`; valores menores de `QUANTILICA_HTTP_TIMEOUT` e `QUANTILICA_HTTP_ATTEMPTS` continuam valendo). Com a fonte fora, o erro `DiscoverError` diz que o `package_search` não respondeu, em quanto tempo, quantas tentativas e a causa, e o comando sai 1 só com essa mensagem (sem traceback). Resposta vazia ou página de bloqueio do firewall também é `DiscoverError`, nunca "tudo removido". A listagem do `sync` e do `check` (`package_show` por pacote) não mudou. Testado sem rede com transporte simulado: uma só chamada ao endereço certo, 2 tentativas (não 5) numa fonte que não responde, e a mensagem de erro.
+
 ## [0.5.0] - 2026-11-28
 
 ### Adicionado

@@ -13,15 +13,25 @@ O portal fica atrás de um WAF (F5 ASM): resposta HTML ("Request Rejected") não
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from quantilica.core.logging import get_logger
+
 from .catalog import CATALOG
 from .client import AnttClient
+from .constants import ANTT_CKAN_URL
 
-__all__ = ["DiscoverReport", "discover"]
+__all__ = ["DiscoverError", "DiscoverReport", "discover"]
+
+logger = get_logger(__name__)
+
+
+class DiscoverError(RuntimeError):
+    """O CKAN da ANTT não respondeu (fora do ar, lento demais ou bloqueado)."""
 
 
 @dataclass
@@ -73,14 +83,31 @@ def discover(
         DiscoverReport: Pacotes novos/removidos/crescidos.
 
     Raises:
-        RuntimeError: Se a consulta ao CKAN não devolver pacotes (portal fora do
-            ar ou página de erro do WAF).
+        DiscoverError: Se o CKAN não responder dentro do orçamento de tempo
+            (uma chamada, ``DISCOVER_ATTEMPTS`` tentativas de
+            ``DISCOVER_TIMEOUT`` s) ou não devolver pacotes (página de erro do WAF).
     """
     if packages is None:
-        packages = (client or AnttClient()).search_packages(rows=1000)
+        client = client or AnttClient.for_discovery()
+        started = time.monotonic()
+        try:
+            packages = client.search_packages(rows=1000)
+        except Exception as exc:
+            raise DiscoverError(
+                f"CKAN da ANTT não respondeu ao package_search em "
+                f"{time.monotonic() - started:.0f} s "
+                f"(até {client.client.attempts} tentativa(s) de "
+                f"{client.client.timeout:.0f} s em {ANTT_CKAN_URL}): "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
+        logger.info(
+            "package_search da ANTT: %d pacote(s) em %.1f s",
+            len(packages),
+            time.monotonic() - started,
+        )
     by_slug = {str(p["name"]): p for p in packages}
     if not by_slug:
-        raise RuntimeError("CKAN da ANTT não devolveu pacotes (portal ou WAF?).")
+        raise DiscoverError("CKAN da ANTT não devolveu pacotes (portal ou WAF?).")
 
     report = DiscoverReport()
     for slug, package in sorted(by_slug.items()):

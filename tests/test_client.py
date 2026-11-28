@@ -12,6 +12,7 @@ from quantilica.core.exceptions import CorruptPayloadError
 from quantilica.core.http import HttpClient
 
 from antt_fetcher.client import AnttClient
+from antt_fetcher.constants import DISCOVER_ATTEMPTS, DISCOVER_TIMEOUT
 
 
 def test_client_init() -> None:
@@ -122,3 +123,20 @@ def test_pick_package_resources_nao_funde_arquivos_de_mesmo_name() -> None:
         "radar_b.csv",
         "so_json.json",
     ]
+
+
+def test_for_discovery_limita_tempo_e_tentativas(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O padrão do host (180 s x 5) é reduzido; valor menor do ambiente vale."""
+    monkeypatch.setenv("QUANTILICA_HTTP_TIMEOUT", "180")
+    monkeypatch.setenv("QUANTILICA_HTTP_ATTEMPTS", "5")
+    client = AnttClient.for_discovery()
+    assert client.client.timeout == DISCOVER_TIMEOUT
+    assert client.client.attempts == DISCOVER_ATTEMPTS
+
+    monkeypatch.setenv("QUANTILICA_HTTP_TIMEOUT", "30")
+    monkeypatch.setenv("QUANTILICA_HTTP_ATTEMPTS", "1")
+    client = AnttClient.for_discovery()
+    assert client.client.timeout == 30.0
+    assert client.client.attempts == 1

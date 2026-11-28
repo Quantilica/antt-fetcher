@@ -381,9 +381,13 @@ def discover_cmd(
     ),
 ) -> None:
     """Detecta pacotes novos, removidos ou crescidos no CKAN da ANTT."""
-    from .discover import discover
+    from .discover import DiscoverError, discover
 
-    report = discover()
+    try:
+        report = discover()
+    except DiscoverError as exc:
+        typer.echo(f"ERRO: {exc}", err=True)
+        raise typer.Exit(1) from exc
     if as_json:
         _out(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
     else:
