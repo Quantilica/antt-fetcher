@@ -49,7 +49,7 @@ quantilica antt check
 quantilica antt sync -o /data/antt
 
 # Converter acervo bruto para o Universal Hive Parquet Lake
-quantilica antt convert /data/antt /data/lake
+quantilica antt convert -i /data/antt --lake /data/lake
 ```
 
 ## Cobertura do catálogo
