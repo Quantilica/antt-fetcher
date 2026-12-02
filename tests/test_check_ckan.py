@@ -259,7 +259,7 @@ def test_momento_do_ckan_so_vai_ao_plano_quando_modificado_depois_do_download(
 
 
 def _reclassificar(item: Any, tmp_path: Path, versao_lm: str, size: int = 100) -> dict:
-    """``reclassify_plan`` real do ingest, com uma versão guardada (sessão simulada)."""
+    """``reclassify_plan`` do módulo de ingestão (se instalado), versão guardada."""
     import datetime as dt
     from types import SimpleNamespace
 
