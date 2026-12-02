@@ -16,7 +16,7 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import IO
+from typing import IO, cast
 from urllib.parse import urlsplit
 
 try:
@@ -78,16 +78,19 @@ _UTF8 = "utf-8-sig"
 _LEGACY = "cp1252"
 
 
-def _c1_passthrough(exc: UnicodeDecodeError) -> tuple[str, int]:
+def _c1_passthrough(err: UnicodeError) -> tuple[str, int]:
     """Bytes indefinidos no cp1252 viram o controle C1 de mesmo codigo (sem perda
     e sem U+FFFD). Outros erros continuam erros."""
+    # ``codecs.register_error`` entrega ``UnicodeError``; aqui so chega
+    # ``UnicodeDecodeError`` (o handler e do decodificador).
+    assert isinstance(err, UnicodeDecodeError)
     # O decodificador cp1252 do Python reporta o erro com encoding "charmap".
-    if exc.encoding.lower().replace("-", "").replace("_", "") not in (
+    if err.encoding.lower().replace("-", "").replace("_", "") not in (
         "cp1252",
         "charmap",
     ):
-        raise exc
-    return "".join(chr(b) for b in exc.object[exc.start : exc.end]), exc.end
+        raise err
+    return "".join(chr(b) for b in err.object[err.start : err.end]), err.end
 
 
 codecs.register_error("quantilica_c1", _c1_passthrough)
@@ -889,7 +892,9 @@ def _current_versions(files: Sequence[Path]) -> _Current:
     selected: dict[Path, str] = {}
     superseded: set[Path] = set()
     owner_of: dict[Path, str] = {}
-    for f in select_current(by_name):
+    # ``select_current`` devolve o mesmo tipo que recebe; o TypeVar restrito a
+    # ``PurePath`` faz o pyright ler ``PurePath`` (ver ``sigtap``/``loterias``).
+    for f in cast("list[Path]", select_current(by_name)):
         selected[f] = _base_key(f)
     superseded.update(set(by_name) - set(selected))
 
