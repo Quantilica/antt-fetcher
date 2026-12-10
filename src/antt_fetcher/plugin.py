@@ -20,6 +20,7 @@ from quantilica.cli.sdk import (
 from quantilica.cli.ui import get_console
 from quantilica.core.registry import FetcherInfo
 from quantilica.core.sync import FreshnessPolicy
+from rich.console import Console
 
 from .catalog import (
     GROUP_ALIASES,
@@ -32,6 +33,7 @@ from .catalog import (
 from .storage import DataRepository
 
 console = get_console()
+err_console = Console(stderr=True)
 logger = logging.getLogger(__name__)
 
 # Grupos só de catálogo (sem pacote para baixar): vazios por desenho. ``govbr`` e os
@@ -386,7 +388,7 @@ def discover_cmd(
     try:
         report = discover()
     except DiscoverError as exc:
-        typer.echo(f"ERRO: {exc}", err=True)
+        err_console.print(f"[red]ERRO:[/] {exc}")
         raise typer.Exit(1) from exc
     if as_json:
         _out(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))

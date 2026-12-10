@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Corrigido
+
+- `discover`: a mensagem de erro sai pelo console Rich compartilhado, em stderr, em vez de `typer.echo`. O texto e o código de saída (1) não mudam.
+
 ## [0.5.1] - 2026-11-28
 
 ### Corrigido
