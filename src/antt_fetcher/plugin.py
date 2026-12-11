@@ -18,6 +18,7 @@ from quantilica.cli.sdk import (
     make_resolve_groups,
 )
 from quantilica.cli.ui import get_console
+from quantilica.core.manifests import manifest_sidecar_path
 from quantilica.core.registry import FetcherInfo
 from quantilica.core.sync import FreshnessPolicy
 from rich.console import Console
@@ -30,6 +31,7 @@ from .catalog import (
     group_failure_records,
     list_datasets,
 )
+from .dedup import discard_if_repeated, verified_at
 from .storage import DataRepository
 
 console = get_console()
@@ -41,6 +43,9 @@ logger = logging.getLogger(__name__)
 EXPECTED_EMPTY_GROUPS = ("ouvidoria", "tecnologia", "visualizacoes")
 # Quantas causas a mensagem de erro de um grupo cita (o log traz todas).
 MAX_CAUSAS_NO_ERRO = 5
+
+# Motivo do item do resumo do ``sync`` cuja cópia repetida foi descartada.
+REPEATED_REASON = "same-content"
 
 LISTING_ERROR_TYPE = "listing-error"
 # Verdadeiro só dentro do ``check`` (ver ``_tolerar_falha_de_descoberta``): lá cada
@@ -84,6 +89,9 @@ class AnttApp(FetcherApp):
         super().__init__(*args, **kwargs)
         #: grupo -> falhas de descoberta vistas ao listar os grupos pedidos.
         self._falhas_descoberta: dict[str, list[str]] = {}
+        #: versão guardada -> nome da cópia repetida que acabou de ser descartada.
+        self._repeated: dict[Path, str] = {}
+        self._repeated_lock = threading.Lock()
         self.list_datasets = self.listar_grupo
 
     def listar_grupo(self, group: str) -> list[dict[str, Any]]:
@@ -101,6 +109,35 @@ class AnttApp(FetcherApp):
             else:
                 self._falhas_descoberta[canon] = [str(r) for r in registros]
         return entries
+
+    @functools.wraps(FetcherApp._download_file, assigned=(), updated=())
+    def _download_file(self, url: str, output: Path, *args: Any, **kwargs: Any) -> Path:
+        """Baixa e descarta a cópia nova se repete a versão mais recente.
+
+        A fonte não tem validador confiável, então o mesmo conteúdo é rebaixado
+        e ganharia um carimbo novo. Se o ``sha256`` do que acabou de chegar é o
+        da versão mais recente do mesmo recurso, só a cópia nova é descartada, a
+        conferência fica no manifesto da versão antiga e devolve-se o caminho
+        dela. Um destino que já existia (nome e carimbo iguais) não é tocado.
+        """
+        existia = output.exists() or manifest_sidecar_path(output).exists()
+        saved = super()._download_file(url, output, *args, **kwargs)
+        if existia or Path(saved) != output:
+            return saved
+        existing = discard_if_repeated(output)
+        if existing is None:
+            return saved
+        with self._repeated_lock:
+            self._repeated[existing] = output.name
+        return existing
+
+    def download_skip_reason(self, entry: dict[str, Any], path: Path) -> str | None:
+        """Cópia repetida descartada não conta como baixada (nem é erro)."""
+        with self._repeated_lock:
+            descartada = self._repeated.pop(Path(path), None)
+        if descartada is None:
+            return super().download_skip_reason(entry, path)
+        return REPEATED_REASON
 
     def download_datasets(
         self,
@@ -188,24 +225,15 @@ _IndexEntry = tuple[int, Path, dt.datetime | None]
 _index_cache: dict[tuple[str, str], dict[str, _IndexEntry]] = {}
 
 
-def _parse_moment(raw: Any) -> dt.datetime | None:
-    """ISO 8601 em UTC (sem fuso vale UTC), ou ``None`` se ausente ou ilegível."""
-    try:
-        moment = dt.datetime.fromisoformat(str(raw))
-    except ValueError:
-        return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=dt.UTC)
-    return moment.astimezone(dt.UTC)
-
-
 def _local_index(output_dir: Path, group: str) -> dict[str, _IndexEntry]:
-    """``url -> (tamanho, caminho do bruto, momento do download)`` dos manifestos.
+    """``url -> (tamanho, caminho do bruto, momento da última conferência)``.
 
     Um manifesto por arquivo baixado; o bruto pode já ter sido removido pelo
     ingest, mas o manifesto fica (o SDK trata como "manifest-fresh"). O momento
-    do download é o ``fetched_at`` do manifesto (``None`` se faltar). Montado
-    uma vez por (pasta, grupo) e processo: o ``check`` roda em um processo só.
+    é o do download (``fetched_at``) ou, se maior, o da última conferência que
+    achou os mesmos bytes (``metadata.last_checked``, gravado quando o ``sync``
+    descarta uma cópia repetida); ``None`` se nenhum é legível. Montado uma vez
+    por (pasta, grupo) e processo: o ``check`` roda em um processo só.
     """
     key = (str(output_dir), group)
     with _index_lock:
@@ -221,7 +249,7 @@ def _local_index(output_dir: Path, group: str) -> dict[str, _IndexEntry]:
                 index[url] = (
                     size,
                     sidecar.with_name(sidecar.name[: -len(".manifest.json")]),
-                    _parse_moment(data.get("fetched_at")),
+                    verified_at(data),
                 )
             _index_cache[key] = index
         return index
