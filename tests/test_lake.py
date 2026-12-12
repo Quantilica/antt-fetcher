@@ -768,6 +768,90 @@ def test_csv_com_aspas_e_aspa_interna_sem_escape_e_reparado(tmp_path: Path) -> N
     assert "campo com\nquebra de linha" in tipos
 
 
+_CAB_SAT = (
+    "concessionaria;identificador;rodovia;uf;km_m;municipio;tipo_de_pista;"
+    "latitude;longitude;data_de_passagem;sentido_da_passagem;faixa_da_passagem;"
+    "faixa_de_velocidade;tipo_de_veiculo;volume_total"
+)
+_LIN_SAT = (
+    '"CONCESSIONARIA EXEMPLO";"TH{n}";"BR-000";"XX";{n}.500;"Cidade Exemplo";'
+    '"Principal";-10.100000;-40.200000;"{data}";"Crescente";1;"21 - 50 KM/h";'
+    '"Veiculo leve";{n}'
+)
+
+
+def _volume_sat(raw_dir: Path, final: str) -> Path:
+    raw = raw_dir / "volume-sat_trafego-de-veiculos-sat---exemplo-aaaa1111@20261103.csv"
+    linhas = [
+        _CAB_SAT,
+        _LIN_SAT.format(n=1, data="01/01/2024"),
+        _LIN_SAT.format(n=2, data="01/02/2025"),
+    ]
+    raw.write_bytes(("\r\n".join(linhas) + "\r\n" + final).encode("utf-8"))
+    return raw
+
+
+def test_csv_cortado_no_meio_de_campo_com_aspa_aberta_mantem_a_linha(
+    tmp_path: Path,
+) -> None:
+    """volume-sat: download incompleto termina em `;"51 - 80 K` (aspa aberta e
+    campos que faltam). O leitor recusava o arquivo inteiro; agora a linha
+    cortada entra com o que tem e as anteriores ficam intactas."""
+    raw_dir = _raw(tmp_path, "rodovias")
+    final = (
+        '"CONCESSIONARIA EXEMPLO";"TH3";"BR-000";"XX";3.500;"Cidade Exemplo";'
+        '"Principal";-10.1;-40.2;"23/09/2025";"Decrescente";2;"51 - 80 K'
+    )
+    _volume_sat(raw_dir, final)
+    res = converter.convert(raw_dir.parent, tmp_path / "lake")
+    assert not res.errors, res.errors
+    ds = tmp_path / "lake" / "antt" / "volume-sat"
+    assert _partitions(ds) == {"ano=2024": 1, "ano=2025": 2}
+    df = pl.read_parquet(
+        ds / "ano=2025" / next((ds / "ano=2025").glob("*.parquet")).name
+    )
+    cortada = df.filter(pl.col("identificador") == "TH3")
+    assert cortada["faixa_de_velocidade"].to_list() == ["51 - 80 K"]
+    assert cortada["tipo_de_veiculo"].to_list() == [None]
+    assert cortada["volume_total"].to_list() == [None]
+    inteira = df.filter(pl.col("identificador") == "TH2")
+    assert inteira["volume_total"].to_list() == ["2"]
+
+
+def test_csv_cortado_dentro_do_primeiro_campo_mantem_a_linha(tmp_path: Path) -> None:
+    """Corte logo no primeiro campo (`"CONCESSIONARIA EXEMPLO` sem fechar)."""
+    raw_dir = _raw(tmp_path, "rodovias")
+    _volume_sat(raw_dir, '"CONCESSIONARIA EXE')
+    res = converter.convert(raw_dir.parent, tmp_path / "lake")
+    assert not res.errors, res.errors
+    ds = tmp_path / "lake" / "antt" / "volume-sat"
+    total = sum(pl.read_parquet(f).height for f in ds.glob("ano=*/*.parquet"))
+    assert total == 3
+    df = pl.concat([pl.read_parquet(f) for f in ds.glob("ano=*/*.parquet")])
+    assert "CONCESSIONARIA EXE" in df["concessionaria"].to_list()
+
+
+def test_repair_stray_quotes_so_fecha_campo_quando_o_texto_acaba_aberto(
+    tmp_path: Path,
+) -> None:
+    from antt_fetcher.lake import _repair_stray_quotes
+
+    ok = tmp_path / "ok.csv"
+    ok.write_bytes(b'a;b\n"x";"campo com\nquebra";\n"y";"z"\n')
+    assert _repair_stray_quotes(ok, ";") == (0, False)
+    assert not ok.with_name("ok.csv.reparo").exists()
+
+    aberto = tmp_path / "aberto.csv"
+    aberto.write_bytes(b'a;b\n"x";"y"\n"z";"corte')
+    assert _repair_stray_quotes(aberto, ";") == (0, True)
+    assert aberto.read_bytes() == b'a;b\n"x";"y"\n"z";"corte"'
+
+    com_terminador = tmp_path / "term.csv"
+    com_terminador.write_bytes(b'a;b\n"x";"corte\r\n')
+    assert _repair_stray_quotes(com_terminador, ";") == (0, True)
+    assert com_terminador.read_bytes() == b'a;b\n"x";"corte"\r\n'
+
+
 def test_volume_radar_sem_cabecalho_usa_o_cabecalho_do_conjunto(
     tmp_path: Path,
 ) -> None:

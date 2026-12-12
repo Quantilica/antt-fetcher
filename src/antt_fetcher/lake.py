@@ -249,14 +249,24 @@ def _escape_stray_quotes(line: str, sep: str) -> str:
     return "".join(out)
 
 
-def _repair_stray_quotes(csv_path: Path, sep: str) -> int:
-    """Reescreve o CSV (temporario, UTF-8) escapando aspas soltas no dado.
+def _repair_stray_quotes(csv_path: Path, sep: str) -> tuple[int, bool]:
+    """Reescreve o CSV (temporario, UTF-8) reparando aspas que o leitor rejeita.
 
-    So linhas com numero impar de aspas mudam: campo com quebra de linha tem as
-    aspas nas bordas e aspa ja escapada (``""``) nao torna a linha impar.
-    Devolve quantas linhas mudaram.
+    Aspa solta no dado: so linhas com numero impar de aspas mudam (campo com
+    quebra de linha tem as aspas nas bordas e aspa ja escapada, ``""``, nao
+    torna a linha impar); a aspa que nao abre nem fecha campo e escapada.
+
+    Arquivo cortado no meio de um campo (download incompleto): depois do
+    reparo, o total de aspas ainda e impar quando o texto termina dentro de um
+    campo aberto (``...;"51 - 80 K`` sem aspa final). A aspa de fechamento e
+    acrescentada ao fim da ultima linha, que entra com o que tem (os campos que
+    faltam ficam nulos) em vez de o arquivo inteiro ser recusado.
+
+    Devolve ``(linhas_escapadas, campo_fechado)``.
     """
     fixed = 0
+    quotes = 0
+    pending = ""  # ultima linha lida, ainda nao gravada (pode ganhar o fechamento)
     tmp = csv_path.with_name(csv_path.name + ".reparo")
     with (
         csv_path.open(encoding="utf8", newline="") as src,
@@ -269,12 +279,19 @@ def _repair_stray_quotes(csv_path: Path, sep: str) -> int:
                 if new != body:
                     fixed += 1
                     line = new + line[len(body) :]
-            dst.write(line)
-    if fixed:
+            quotes += line.count('"')
+            dst.write(pending)
+            pending = line
+        closed = bool(quotes % 2)
+        if closed:
+            body = pending.rstrip("\r\n")
+            pending = body + '"' + pending[len(body) :]
+        dst.write(pending)
+    if fixed or closed:
         os.replace(tmp, csv_path)
     else:
         tmp.unlink()
-    return fixed
+    return fixed, closed
 
 
 def _is_headerless(first_line: str, sep: str, header: tuple[str, ...]) -> bool:
@@ -1050,10 +1067,21 @@ def _scan_text(
             # no rntrc antigo) abriria um campo e engoliria as linhas seguintes.
             # Com aspas, a aspa interna sem escape e escapada antes da leitura.
             quoted = _has_quoted_fields(sample, sep)
-            if quoted and (n := _repair_stray_quotes(csv_path, sep)):
-                logger.warning(
-                    "ANTT %s: %d linha(s) com aspa sem escape reparada(s)", label, n
-                )
+            if quoted:
+                n, closed = _repair_stray_quotes(csv_path, sep)
+                if n:
+                    logger.warning(
+                        "ANTT %s: %d linha(s) com aspa sem escape reparada(s)",
+                        label,
+                        n,
+                    )
+                if closed:
+                    logger.warning(
+                        "ANTT %s: arquivo cortado no meio de um campo (aspa aberta "
+                        "no fim; download incompleto?); campo fechado e ultima "
+                        "linha mantida como esta",
+                        label,
+                    )
             lf = pl.scan_csv(
                 csv_path,
                 separator=sep,
