@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.5.4] - 2026-12-12
+
 ### Corrigido
 
 - `sync`: um download cortado deixa de virar arquivo bruto. O servidor do portal responde em partes (`Transfer-Encoding: chunked`), sem `Content-Length`, e uma conexão cortada no meio do arquivo (dois CSVs de `volume-sat` chegaram com ~1% e ~37% do tamanho) não se distinguia de um fim normal. Agora o tamanho que o CKAN lista para o recurso (`remote_size`) é repassado ao cliente: um download que termina com menos bytes recomeça e, esgotadas as tentativas, falha com `IncompleteDownloadError` (bytes recebidos e esperados na mensagem), sem gravar o arquivo nem o manifesto. O tamanho do CKAN só vale quando a resposta não traz tamanho próprio (o `ETag` `"<mtime>-<tamanho>"` do portal, quando presente, tem precedência). Recurso sem `size` no CKAN (ou com `size` 0) e URL de reserva seguem como antes, sem conferência.
