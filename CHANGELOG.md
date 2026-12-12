@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.5.3] - 2026-12-12
+
 ### Corrigido
 
 - Conversão para o lake: um CSV de `volume-sat` cortado no meio de um campo entre aspas (cópia incompleta, terminando em `;"51 - 80 K` ou `"ECOVIAS DO AR` sem a aspa final) deixa de derrubar o arquivo inteiro com `Field ... is not properly escaped`. O reparo de aspas que já existia só tratava aspa solta no meio do dado; agora, se o texto termina com uma aspa aberta, a de fechamento é acrescentada ao fim da última linha, que entra com o que tem (os campos que faltam ficam nulos, e a linha sem data cai na partição de ano nulo) e todas as linhas anteriores ficam intactas. Um aviso no log informa o arquivo cortado. Nenhuma linha é descartada.
