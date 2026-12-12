@@ -7,6 +7,16 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Corrigido
+
+- `sync`: um download cortado deixa de virar arquivo bruto. O servidor do portal responde em partes (`Transfer-Encoding: chunked`), sem `Content-Length`, e uma conexão cortada no meio do arquivo (dois CSVs de `volume-sat` chegaram com ~1% e ~37% do tamanho) não se distinguia de um fim normal. Agora o tamanho que o CKAN lista para o recurso (`remote_size`) é repassado ao cliente: um download que termina com menos bytes é tentado de novo e, esgotadas as tentativas, falha com `IncompleteDownloadError` (bytes recebidos e esperados na mensagem), sem gravar o arquivo nem o manifesto. Recurso sem `size` no CKAN (ou com `size` 0) e URL de reserva seguem como antes, sem conferência.
+- `sync`: o arquivo local de tamanho diferente do que o CKAN lista deixa de ser tido como em dia. O frescor do `sync` só olhava o nome (o carimbo `@AAAAMMDD` vem do `Last-Modified` do CKAN) e o manifesto, e como a fonte não manda `Last-Modified` nem `Content-Length`, um arquivo cortado de mesmo nome nunca era baixado de novo, mesmo com o plano do `check` dizendo `download`/`ckan-changed`. Agora o arquivo é baixado de novo por cima do mesmo nome. Se o CKAN lista um tamanho menor que o do arquivo, o recurso também é baixado de novo (o tamanho muda quando a fonte regrava o arquivo).
+- `check`: o arquivo bruto no disco de tamanho diferente do CKAN, com o manifesto ainda igual ao CKAN (cortado ou trocado depois do download), passa a ser `download` com o motivo novo `size-mismatch`, em vez de `skip-up-to-date`/`ckan-fresh`. Sem o bruto (removido depois do ingest) vale só o manifesto, como antes.
+
+### Alterado
+
+- Depende de `quantilica-core>=0.34.0` (o piso sobe de 0.26.0): o `expected_size` do `download_with_manifest` nasce nessa versão.
+
 ## [0.5.3] - 2026-12-12
 
 ### Corrigido

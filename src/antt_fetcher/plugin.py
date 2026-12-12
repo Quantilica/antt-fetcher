@@ -8,7 +8,7 @@ import json
 import logging
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import typer
 from quantilica.cli.sdk import (
@@ -18,8 +18,10 @@ from quantilica.cli.sdk import (
     make_resolve_groups,
 )
 from quantilica.cli.ui import get_console
+from quantilica.core.http import HttpClient
 from quantilica.core.manifests import manifest_sidecar_path
 from quantilica.core.registry import FetcherInfo
+from quantilica.core.storage import expected_format_for_path
 from quantilica.core.sync import FreshnessPolicy
 from rich.console import Console
 
@@ -92,6 +94,8 @@ class AnttApp(FetcherApp):
         #: versão guardada -> nome da cópia repetida que acabou de ser descartada.
         self._repeated: dict[Path, str] = {}
         self._repeated_lock = threading.Lock()
+        #: tamanho do CKAN da entrada que a thread está baixando (url, bytes).
+        self._esperado = threading.local()
         self.list_datasets = self.listar_grupo
 
     def listar_grupo(self, group: str) -> list[dict[str, Any]]:
@@ -110,6 +114,87 @@ class AnttApp(FetcherApp):
                 self._falhas_descoberta[canon] = [str(r) for r in registros]
         return entries
 
+    def download_entry(
+        self,
+        entry: dict[str, Any],
+        output_dir: Path,
+        *,
+        dry_run: bool = False,
+        progress: Any = None,
+        force: bool = False,
+    ) -> Path:
+        """Baixa a entrada tendo à mão o tamanho que o CKAN lista para o recurso.
+
+        O servidor do portal responde em partes (``Transfer-Encoding: chunked``),
+        sem ``Content-Length``, e um corte da conexão no meio do arquivo não se
+        distingue de um fim normal. O tamanho do CKAN (``remote_size``) é então o
+        único tamanho que se conhece: o ``_download_file`` o repassa ao cliente,
+        que recusa o download menor e não dá o arquivo local de outro tamanho por
+        em dia. Só vale para a URL principal da entrada, não para as de reserva.
+        """
+        tamanho = _tamanho_ckan(entry)
+        esperado = (str(entry.get("url")), tamanho) if tamanho else None
+        self._esperado.valor = esperado
+        try:
+            return super().download_entry(
+                entry, output_dir, dry_run=dry_run, progress=progress, force=force
+            )
+        finally:
+            self._esperado.valor = None
+
+    def _tamanho_esperado(self, url: str) -> int | None:
+        """Tamanho do CKAN da entrada em download, se ``url`` é a principal dela."""
+        atual = getattr(self._esperado, "valor", None)
+        return atual[1] if atual is not None and atual[0] == url else None
+
+    def _baixar_com_tamanho(
+        self,
+        url: str,
+        output: Path,
+        esperado: int,
+        progress: Any = None,
+        *,
+        force: bool = False,
+        dataset_id: str | None = None,
+        expected_format: str | None = None,
+        source_modified: dt.datetime | None = None,
+        modified_source: str | None = None,
+    ) -> Path:
+        """``FetcherApp._download_file`` com o tamanho esperado repassado ao cliente.
+
+        O host não encaminha ``remote_size`` ao cliente, então a chamada é feita
+        aqui, com as mesmas regras de dataset, formato e procedência dele.
+        """
+        fmt = (
+            expected_format
+            if expected_format is not None
+            else expected_format_for_path(output.name)
+        )
+        origin = modified_source
+        if source_modified is None and origin is None:
+            origin = getattr(self, "default_modified_source", None)
+        if source_modified is None and origin != "coleta":
+            origin = None
+        extra: dict[str, Any] = {}
+        if force:
+            extra["force"] = True
+        if fmt:
+            extra["expected_format"] = fmt
+        if source_modified is not None:
+            extra["source_modified"] = source_modified
+        if origin is not None:
+            extra["modified_source"] = origin
+        return cast(HttpClient, self.client).download_with_manifest(
+            url,
+            output,
+            source_id=self.source_id,
+            dataset_id=dataset_id or output.parent.name or self.source_id,
+            producer=self.name,
+            progress=progress,
+            expected_size=esperado,
+            **extra,
+        )
+
     @functools.wraps(FetcherApp._download_file, assigned=(), updated=())
     def _download_file(self, url: str, output: Path, *args: Any, **kwargs: Any) -> Path:
         """Baixa e descarta a cópia nova se repete a versão mais recente.
@@ -119,9 +204,17 @@ class AnttApp(FetcherApp):
         da versão mais recente do mesmo recurso, só a cópia nova é descartada, a
         conferência fica no manifesto da versão antiga e devolve-se o caminho
         dela. Um destino que já existia (nome e carimbo iguais) não é tocado.
+
+        Com o tamanho do CKAN na entrada, o download que termina menor que ele
+        falha sem gravar o arquivo nem o manifesto, e o arquivo local de tamanho
+        diferente é baixado de novo (ver :meth:`download_entry`).
         """
         existia = output.exists() or manifest_sidecar_path(output).exists()
-        saved = super()._download_file(url, output, *args, **kwargs)
+        esperado = self._tamanho_esperado(url)
+        if esperado is None:
+            saved = super()._download_file(url, output, *args, **kwargs)
+        else:
+            saved = self._baixar_com_tamanho(url, output, esperado, *args, **kwargs)
         if existia or Path(saved) != output:
             return saved
         existing = discard_if_repeated(output)
@@ -208,6 +301,15 @@ fetcher = AnttApp(
 )
 
 
+def _tamanho_ckan(entry: dict[str, Any]) -> int | None:
+    """Tamanho do recurso no CKAN (``remote_size``), ou ``None`` se não for válido."""
+    try:
+        size = int(entry.get("remote_size"))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return size if size > 0 else None
+
+
 def _ckan_validators(entry: dict[str, Any]) -> tuple[int, dt.datetime] | None:
     """Tamanho e ``last_modified`` do recurso no CKAN (UTC), ou ``None``."""
     try:
@@ -220,6 +322,14 @@ def _ckan_validators(entry: dict[str, Any]) -> tuple[int, dt.datetime] | None:
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=dt.UTC)
     return size, moment.astimezone(dt.UTC)
+
+
+def _tamanho_no_disco(path: Path) -> int | None:
+    """Tamanho do arquivo, ou ``None`` se ele não existe (o ingest o removeu)."""
+    try:
+        return path.stat().st_size
+    except OSError:
+        return None
 
 
 _index_lock = threading.Lock()
@@ -268,7 +378,11 @@ def _antt_check_entry(entry: dict[str, Any], output_dir: Path) -> CheckPlanItem:
     ``Last-Modified``). Só o tamanho não basta: um arquivo corrigido com o mesmo
     número de bytes mudaria o ``last_modified`` do recurso e nunca seria
     rebaixado. Sem ``fetched_at`` no manifesto a data não pode ser comparada e
-    vale o tamanho. Sem validadores, cai no check do SDK (HEAD).
+    vale o tamanho. Se o bruto ainda está no disco e o tamanho dele difere do
+    do CKAN (cortado ou trocado depois do download, com o manifesto intacto), o
+    veredito é ``download``/``size-mismatch``: o ``sync`` não o dá por em dia
+    (o cliente confere o tamanho do arquivo com o do CKAN). Sem validadores,
+    cai no check do SDK (HEAD).
     """
     if entry.get("type") == LISTING_ERROR_TYPE:
         # Sobrevive à reclassificação do plano (``skip-unavailable`` é mantido) e é
@@ -296,7 +410,17 @@ def _antt_check_entry(entry: dict[str, Any], output_dir: Path) -> CheckPlanItem:
     modified_after_download = (
         known is not None and known[2] is not None and moment > known[2]
     )
-    if known is not None and known[0] == size and not modified_after_download:
+    # O manifesto diz o tamanho baixado; o arquivo no disco pode ter ficado de outro
+    # tamanho depois (cortado, substituído). Sem o bruto (o ingest o removeu) só o
+    # manifesto vale.
+    on_disk = _tamanho_no_disco(known[1]) if known is not None else None
+    size_mismatch = on_disk is not None and on_disk != size
+    if (
+        known is not None
+        and known[0] == size
+        and not modified_after_download
+        and not size_mismatch
+    ):
         local, action, reason, exists = known[1], "skip-up-to-date", "ckan-fresh", True
     else:
         local = path_builder(output_dir, entry, moment.date())
@@ -306,6 +430,8 @@ def _antt_check_entry(entry: dict[str, Any], output_dir: Path) -> CheckPlanItem:
             reason = "ckan-not-present"
         elif known is not None and known[0] != size:
             reason = "ckan-changed"
+        elif size_mismatch:
+            reason = "size-mismatch"
         else:
             reason = "ckan-modified-after-download"
     return CheckPlanItem(
