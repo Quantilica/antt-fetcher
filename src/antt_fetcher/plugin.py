@@ -136,7 +136,9 @@ class AnttApp(FetcherApp):
         with self._repeated_lock:
             descartada = self._repeated.pop(Path(path), None)
         if descartada is None:
-            return super().download_skip_reason(entry, path)
+            # O gancho nasce no quantilica-cli 0.33.0; numa base sem ele, nada a dizer.
+            base = getattr(super(), "download_skip_reason", None)
+            return base(entry, path) if base is not None else None
         return REPEATED_REASON
 
     def download_datasets(

@@ -127,6 +127,25 @@ def test_o_resumo_do_sync_trata_a_copia_descartada_como_pulada(
     assert fetcher.download_skip_reason(_entry(), segunda) is None
 
 
+def test_base_sem_o_gancho_nao_levanta_e_a_copia_repetida_segue_descartada(
+    tmp_path: Path, fonte: _Fonte, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Num quantilica-cli sem `download_skip_reason` (anterior à 0.33.0), o gancho
+    do plugin não levanta ``AttributeError`` e a cópia repetida segue descartada."""
+    base = plugin.AnttApp.__mro__[1]
+    if hasattr(base, "download_skip_reason"):
+        monkeypatch.delattr(base, "download_skip_reason")
+    assert not hasattr(super(plugin.AnttApp, fetcher), "download_skip_reason")
+    primeira = _baixa(tmp_path)
+    assert fetcher.download_skip_reason(_entry(), primeira) is None
+    fonte.date = dt.date(2026, 11, 11)
+    segunda = _baixa(tmp_path)
+    assert segunda == primeira
+    assert _versoes(tmp_path) == ["volume-radar@20261110.csv"]
+    assert fetcher.download_skip_reason(_entry(), segunda) == REPEATED_REASON
+    assert fetcher.download_skip_reason(_entry(), segunda) is None
+
+
 def test_conteudo_diferente_cria_versao_nova_como_antes(
     tmp_path: Path, fonte: _Fonte
 ) -> None:
