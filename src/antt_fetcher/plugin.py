@@ -159,11 +159,13 @@ class AnttApp(FetcherApp):
         expected_format: str | None = None,
         source_modified: dt.datetime | None = None,
         modified_source: str | None = None,
+        **kwargs: Any,
     ) -> Path:
         """``FetcherApp._download_file`` com o tamanho esperado repassado ao cliente.
 
         O host não encaminha ``remote_size`` ao cliente, então a chamada é feita
-        aqui, com as mesmas regras de dataset, formato e procedência dele.
+        aqui, com as mesmas regras de dataset, formato e procedência dele. Um
+        argumento que o host venha a acrescentar segue direto ao cliente.
         """
         fmt = (
             expected_format
@@ -192,7 +194,7 @@ class AnttApp(FetcherApp):
             producer=self.name,
             progress=progress,
             expected_size=esperado,
-            **extra,
+            **{**extra, **kwargs},
         )
 
     @functools.wraps(FetcherApp._download_file, assigned=(), updated=())

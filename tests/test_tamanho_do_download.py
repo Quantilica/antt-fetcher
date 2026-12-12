@@ -197,6 +197,18 @@ def test_catalogo_velho_com_tamanho_menor_nao_falha(nova_fonte, tmp_path):
     assert path.read_bytes() == CSV
 
 
+def test_espelho_repassa_argumento_novo_do_host_ao_cliente(nova_fonte, tmp_path):
+    _, url = nova_fonte()
+    path = fetcher._baixar_com_tamanho(
+        url, tmp_path / "rodovias" / "x.csv", TOTAL, max_bytes=10**9
+    )
+    assert path.read_bytes() == CSV
+    with pytest.raises(Exception, match="max_bytes"):
+        fetcher._baixar_com_tamanho(
+            url, tmp_path / "rodovias" / "y.csv", TOTAL, max_bytes=100
+        )
+
+
 def test_url_de_reserva_nao_leva_o_tamanho_da_principal():
     """O tamanho é do arquivo da URL principal; a de reserva pode ser outro."""
     fetcher._esperado.valor = ("https://x.test/principal.csv", TOTAL)
@@ -222,6 +234,52 @@ def test_tamanho_esperado_de_uma_thread_nao_vaza_para_outra(nova_fonte, tmp_path
     assert "received" in erros[0][1]
     nomes = _arquivos(tmp_path)
     assert len(nomes) == 2 and all("ok" in n for n in nomes)
+
+
+# --------------------------------------------------------------------------- #
+# Servidor real do portal: ETag "<mtime>-<tamanho>" (100% dos recursos do CKAN)
+# --------------------------------------------------------------------------- #
+
+
+def _etag(tamanho: int) -> str:
+    return f'"1793725707.93-{tamanho}"'
+
+
+@pytest.mark.parametrize("catalogo", ["menor", "maior"])
+def test_so_sidecar_com_etag_de_tamanho_e_ckan_divergente_nao_rebaixa(
+    nova_fonte, tmp_path, catalogo
+):
+    """Produção: o ingest remove o bruto, o manifesto fica com ETag igual ao
+    ``size_bytes`` e o ``size`` do CKAN diverge do real. Duas rodadas, 0 GET."""
+    fonte, url = nova_fonte()
+    fonte.etag = _etag(TOTAL)
+    path = fetcher.download_entry(_entry(url, remote_size=TOTAL), tmp_path)
+    path.unlink()
+    assert fonte.gets == 1
+    ckan = TOTAL - 40 if catalogo == "menor" else TOTAL + 40
+    for _ in range(2):
+        fetcher.download_entry(_entry(url, remote_size=ckan), tmp_path)
+    assert fonte.gets == 1
+    assert not path.exists()
+
+
+def test_corte_com_etag_de_tamanho_nao_vira_bruto(nova_fonte, tmp_path):
+    fonte, url = nova_fonte()
+    fonte.etag = _etag(TOTAL)
+    fonte.cut = CORTE
+    with pytest.raises(IncompleteDownloadError):
+        fetcher.download_entry(_entry(url, remote_size=TOTAL), tmp_path)
+    assert _arquivos(tmp_path) == []
+
+
+def test_arquivo_cortado_com_etag_de_tamanho_e_baixado_de_novo(nova_fonte, tmp_path):
+    fonte, url = nova_fonte()
+    fonte.etag = _etag(TOTAL)
+    path = fetcher.download_entry(_entry(url, remote_size=TOTAL), tmp_path)
+    path.write_bytes(CSV[:CORTE])  # cortado no disco, manifesto intacto
+    fetcher.download_entry(_entry(url, remote_size=TOTAL), tmp_path)
+    assert path.read_bytes() == CSV
+    assert fonte.gets == 2
 
 
 # --------------------------------------------------------------------------- #
