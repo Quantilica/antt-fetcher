@@ -203,6 +203,16 @@ def test_espelho_repassa_argumento_novo_do_host_ao_cliente(nova_fonte, tmp_path)
         url, tmp_path / "rodovias" / "x.csv", TOTAL, max_bytes=10**9
     )
     assert path.read_bytes() == CSV
+    # chaves que o espelho já define: ignoradas, em vez de "multiple values"
+    path = fetcher._baixar_com_tamanho(
+        url,
+        tmp_path / "rodovias" / "z.csv",
+        TOTAL,
+        source_id="outra",
+        producer="outro",
+        expected_size=1,
+    )
+    assert path.read_bytes() == CSV
     with pytest.raises(Exception, match="max_bytes"):
         fetcher._baixar_com_tamanho(
             url, tmp_path / "rodovias" / "y.csv", TOTAL, max_bytes=100

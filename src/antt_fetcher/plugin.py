@@ -165,8 +165,12 @@ class AnttApp(FetcherApp):
 
         O host não encaminha ``remote_size`` ao cliente, então a chamada é feita
         aqui, com as mesmas regras de dataset, formato e procedência dele. Um
-        argumento que o host venha a acrescentar segue direto ao cliente.
+        argumento que o host venha a acrescentar segue direto ao cliente, exceto
+        os que esta função já define (``source_id``, ``producer``,
+        ``expected_size``), que seriam passados duas vezes.
         """
+        for chave in ("source_id", "producer", "expected_size"):
+            kwargs.pop(chave, None)
         fmt = (
             expected_format
             if expected_format is not None
