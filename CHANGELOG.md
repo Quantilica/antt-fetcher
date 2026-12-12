@@ -7,8 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.5.2] - 2026-12-11
+
+### Alterado
+
+- Pisos das dependências corrigidos para as menores versões com as quais a suíte passa (`polars>=1.34.0`, `quantilica-core>=0.26.0`, `quantilica-cli>=0.33.0` e `typer>=0.15.4` nas dependências de desenvolvimento). O CI passa a testar também o piso (`lowest-direct`).
+
 ### Corrigido
 
+- O gancho `download_skip_reason` do plugin não levanta mais `AttributeError` quando o `quantilica-cli` instalado é anterior à 0.33.0 (que traz o gancho): a cópia repetida continua descartada e só o resumo do `sync` deixa de contá-la como pulada.
 - `sync`: um arquivo rebaixado com os mesmos bytes deixa de virar versão nova. A fonte não tem validador confiável (o gov.br não manda `Last-Modified` e a data do CKAN muda sem o arquivo mudar), então o recurso era baixado de novo e ganhava um carimbo `@AAAAMMDD` a cada coleta: mesmo `sha256`, nome novo, e o conversor do lake, que procura o Parquet pelo nome do bruto, reabria o arquivo a cada build. Agora, depois do download, o `sha256` da cópia nova é comparado ao da versão mais recente do mesmo recurso (mesmo nome-base, mesma extensão e mesma URL no manifesto); sendo iguais (e o tamanho), só a cópia nova e o manifesto dela são descartados, o `sync` devolve o caminho da versão que já existia e a conta como pulada (`same-content`), não como baixada. Versões antigas nunca são apagadas nem têm `sha256`, `size_bytes`, `fetched_at` ou nome alterados. O recurso continua sendo baixado a cada coleta (sem validador não há como conferir antes), mas não gera mais versão.
 - `check`: a conferência feita pelo item anterior fica registrada no manifesto da versão guardada (`metadata.last_checked`, UTC) e o veredito `ckan-modified-after-download` passa a comparar a data do CKAN com o maior entre `fetched_at` e `last_checked`. Sem isso, uma data do CKAN posterior ao download rebaixaria o recurso a cada coleta para sempre, mesmo com o conteúdo já conferido. Uma edição posterior do recurso no CKAN volta a ser conferida. Só a versão mais recente conta: um conteúdo que volta a uma forma anterior (A, B, A) continua gerando versão. Um arquivo antigo sem manifesto, ou de outra URL, é tratado como diferente.
 - `discover`: a mensagem de erro sai pelo console Rich compartilhado, em stderr, em vez de `typer.echo`. O texto e o código de saída (1) não mudam.
