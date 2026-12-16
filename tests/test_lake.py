@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 import polars as pl
+import pytest
 from quantilica.analytics.lake import check_dataset
 
 from antt_fetcher.lake import converter
@@ -335,6 +336,159 @@ def test_inventory_classifica_arquivos(tmp_path: Path) -> None:
     # Sem conversor: lacuna de cobertura, nao exclusao deliberada.
     assert plan["receita-por-praca@20261001.csv"].dataset is None
     assert plan["receita-por-praca@20261001.csv"].skip_reason is None
+
+
+_CAB_RNTRC = "cpf_cnpj;nome;categoria\n"
+
+
+def _plano_de(tmp_path: Path, nome: str, conteudo: bytes):
+    raw_dir = _raw(tmp_path, "cargas")
+    (raw_dir / nome).write_bytes(conteudo)
+    (plan,) = converter.inventory(raw_dir.parent)
+    return plan
+
+
+def test_inventory_csv_so_com_cabecalho_e_vazio(tmp_path: Path) -> None:
+    plan = _plano_de(
+        tmp_path, "rntrc_ago23---rntrc-648ed1d9@20230910.csv", _CAB_RNTRC.encode()
+    )
+    assert plan.skip_reason == "vazio"
+    assert plan.dataset is None
+
+
+def test_inventory_csv_sem_quebra_de_linha_final_e_vazio(tmp_path: Path) -> None:
+    plan = _plano_de(tmp_path, "rntrc@20261001.csv", b"cpf_cnpj;nome;categoria")
+    assert plan.skip_reason == "vazio"
+
+
+def test_inventory_csv_com_uma_linha_de_dados_e_dataset(tmp_path: Path) -> None:
+    plan = _plano_de(tmp_path, "rntrc@20261001.csv", (_CAB_RNTRC + "1;A;B\n").encode())
+    assert plan.dataset == "rntrc"
+    assert plan.skip_reason is None
+
+
+def test_inventory_csv_com_dado_sem_quebra_final_e_dataset(tmp_path: Path) -> None:
+    plan = _plano_de(tmp_path, "rntrc@20261001.csv", (_CAB_RNTRC + "1;A;B").encode())
+    assert plan.dataset == "rntrc"
+
+
+def test_inventory_csv_bom_e_crlf(tmp_path: Path) -> None:
+    bom = b"\xef\xbb\xbf"
+    cab = _CAB_RNTRC.replace("\n", "\r\n").encode()
+    vazio = _plano_de(tmp_path / "a", "rntrc@20261001.csv", bom + cab)
+    assert vazio.skip_reason == "vazio"
+    cheio = _plano_de(tmp_path / "b", "rntrc@20261001.csv", bom + cab + b"1;A;B\r\n")
+    assert cheio.dataset == "rntrc"
+    assert cheio.skip_reason is None
+
+
+def test_inventory_csv_cr_sozinho_fecha_o_cabecalho(tmp_path: Path) -> None:
+    assert (
+        _plano_de(tmp_path / "a", "rntrc@20261001.csv", b"a;b\r1;2\r").skip_reason
+        is None
+    )
+    assert (
+        _plano_de(tmp_path / "b", "rntrc@20261001.csv", b"a;b\r").skip_reason == "vazio"
+    )
+
+
+def test_inventory_csv_so_linhas_em_branco_apos_o_cabecalho_e_vazio(
+    tmp_path: Path,
+) -> None:
+    cab = _CAB_RNTRC.encode()
+    assert (
+        _plano_de(
+            tmp_path / "a", "rntrc@20261001.csv", cab + b"\n\r\n  \t\n\n"
+        ).skip_reason
+        == "vazio"
+    )
+    # Dado depois das linhas em branco continua sendo dado.
+    plan = _plano_de(tmp_path / "b", "rntrc@20261001.csv", cab + b"\n\n1;A;B\n")
+    assert plan.dataset == "rntrc"
+
+
+def test_inventory_csv_cabecalho_com_quebra_dentro_de_aspas(tmp_path: Path) -> None:
+    """A quebra de linha dentro de um campo entre aspas nao fecha o cabecalho."""
+    cab = b'"cpf;\ncnpj";nome\n'
+    assert _plano_de(tmp_path / "a", "rntrc@20261001.csv", cab).skip_reason == "vazio"
+    plan = _plano_de(tmp_path / "b", "rntrc@20261001.csv", cab + b"1;A\n")
+    assert plan.dataset == "rntrc"
+
+
+def test_inventory_csv_cabecalho_com_aspa_aberta_nao_e_vazio(tmp_path: Path) -> None:
+    """Texto cortado dentro de aspas: o conversor repara e le, entao nao e vazio."""
+    plan = _plano_de(tmp_path, "rntrc@20261001.csv", b'cpf;"nome\n')
+    assert plan.skip_reason is None
+
+
+def test_inventory_csv_zero_bytes_nao_e_vazio(tmp_path: Path) -> None:
+    plan = _plano_de(tmp_path, "rntrc@20261001.csv", b"")
+    assert plan.skip_reason is None
+    assert plan.dataset == "rntrc"
+
+
+def test_inventory_csv_sem_cabecalho_de_conjunto_sem_cabecalho_nao_e_vazio(
+    tmp_path: Path,
+) -> None:
+    """``volume-radar`` tem arquivos sem cabecalho: a unica linha e dado."""
+    plan = _plano_de(
+        tmp_path, "volume-radar@20261001.csv", b"CONC;1;BR-101;SP;1;X;S;1;2\n"
+    )
+    assert plan.dataset == "volume-radar"
+    assert plan.skip_reason is None
+
+
+def test_inventory_arquivo_de_conjunto_sem_conversor_segue_lacuna(
+    tmp_path: Path,
+) -> None:
+    plan = _plano_de(tmp_path, "receita-por-praca@20261001.csv", _CAB_RNTRC.encode())
+    assert plan.dataset is None
+    assert plan.skip_reason is None
+
+
+def test_inventory_zip_so_com_cabecalho_nao_e_marcado_vazio(tmp_path: Path) -> None:
+    raw_dir = _raw(tmp_path, "rodovias")
+    with zipfile.ZipFile(raw_dir / "acidentes_2024@20261101.zip", "w") as zf:
+        zf.writestr("acidentes_rodovias_2024.csv", "data\n")
+    (plan,) = converter.inventory(raw_dir.parent)
+    assert plan.skip_reason is None
+    assert plan.dataset == "acidentes-rodovias"
+
+
+def test_inventory_csv_grande_nao_e_lido_inteiro(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import builtins
+
+    from antt_fetcher import lake
+
+    raw_dir = _raw(tmp_path, "cargas")
+    linha = b"1;Fulano de Tal;TAC\n"
+    corpo = _CAB_RNTRC.encode() + linha * 200_000  # ~4 MB
+    (raw_dir / "rntrc@20261001.csv").write_bytes(corpo)
+
+    lidos: list[int] = []
+    abrir = builtins.open
+
+    def espiao(file, mode="r", *args, **kwargs):
+        fh = abrir(file, mode, *args, **kwargs)
+        if "b" not in mode or Path(file).suffix != ".csv":
+            return fh
+        original = fh.read
+
+        def ler(n=-1):
+            dados = original(n)
+            lidos.append(len(dados))
+            return dados
+
+        fh.read = ler  # type: ignore[method-assign]
+        return fh
+
+    monkeypatch.setattr(lake, "open", espiao, raising=False)
+    (plan,) = converter.inventory(raw_dir.parent)
+    assert plan.dataset == "rntrc"
+    assert 0 < sum(lidos) <= 2 * lake._PEEK
+    assert sum(lidos) < len(corpo) // 10
 
 
 def test_inventory_zip_e_diretorio_inexistente(tmp_path: Path) -> None:

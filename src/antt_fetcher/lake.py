@@ -74,6 +74,7 @@ def _norm_col(col_name: str) -> str:
 
 # --- Leitura em streaming ---------------------------------------------------
 _CHUNK = 1 << 20
+_PEEK = 1 << 16  # bloco da espiada no comeco de um CSV (``_csv_has_data_row``)
 _UTF8 = "utf-8-sig"
 _LEGACY = "cp1252"
 
@@ -480,6 +481,50 @@ def _is_readable(raw_file: Path) -> bool:
     if suffix == ".csv":
         return True
     return suffix == ".json" and _slug_of(raw_file.name) in JSON_DATASETS
+
+
+def _csv_has_data_row(raw_file: Path) -> bool:
+    """Se o CSV solto tem alguma linha de dados depois do cabecalho.
+
+    Le so o comeco do arquivo, em blocos de ``_PEEK`` bytes, e para na primeira
+    linha com conteudo: um arquivo com dados custa um bloco; so um arquivo sem
+    dados (cabecalho e, no maximo, linhas em branco) e lido ate o fim. Opera em
+    bytes (``\\n``, ``\\r\\n`` e ``\\r`` fecham a linha; o BOM UTF-8 e ignorado) e
+    respeita aspas: a quebra de linha dentro de um campo entre aspas do cabecalho
+    nao o fecha. Linha em branco e a que so tem espaco ou tabulacao.
+
+    Duvida vale como "tem dados": arquivo de zero bytes (sem cabecalho a
+    julgar) e cabecalho cuja aspa nunca fecha (o conversor repara o texto
+    cortado e le o que sobra) devolvem ``True``.
+    """
+    in_header = True
+    in_quotes = False
+    seen_any = False
+    with open(raw_file, "rb") as fh:
+        first = True
+        while chunk := fh.read(_PEEK):
+            if first:
+                first = False
+                chunk = chunk.removeprefix(b"\xef\xbb\xbf")
+            if chunk:
+                seen_any = True
+            if in_header:
+                for i, byte in enumerate(chunk):
+                    if byte == 0x22:  # aspa
+                        in_quotes = not in_quotes
+                    elif byte in (0x0A, 0x0D) and not in_quotes:
+                        in_header = False
+                        chunk = chunk[i + 1 :]
+                        break
+                else:
+                    continue  # o cabecalho continua no proximo bloco
+            if chunk.strip(b" \t\r\n"):
+                return True
+    if in_header:
+        # Zero bytes (nada a julgar), ou so um cabecalho sem fim de linha: sem
+        # aspa aberta e um cabecalho sem dados; com aspa aberta, e texto cortado.
+        return not seen_any or in_quotes
+    return False
 
 
 # --- Cobertura do JSON pelos CSV diarios (concessionaria, mes) ----------------
@@ -1236,6 +1281,16 @@ class AnttLakeConverter:
             )
             if ds_id is not None and names is None and not _is_readable(raw_file):
                 ds_id = None
+            if (
+                ds_id is not None
+                and names is None
+                and suffix == ".csv"
+                and ds_id not in HEADERLESS_COLUMNS  # 1a linha pode ser dado
+                and not _csv_has_data_row(raw_file)
+            ):
+                # So cabecalho: nao ha o que converter, nao e lacuna.
+                plan.append(Planned(raw_file, skip_reason="vazio"))
+                continue
             plan.append(Planned(raw_file, dataset=ds_id))
         return plan
 
