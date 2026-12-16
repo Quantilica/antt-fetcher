@@ -483,48 +483,91 @@ def _is_readable(raw_file: Path) -> bool:
     return suffix == ".json" and _slug_of(raw_file.name) in JSON_DATASETS
 
 
+def _end_of_header(buf: bytes, *, eof: bool) -> int | None:
+    """Posicao do byte que fecha a linha de cabecalho em ``buf`` (``len(buf)`` se
+    o arquivo, ``eof``, acaba no cabecalho); ``None`` se o cabecalho nao termina
+    em ``buf`` e ha mais arquivo. Levanta ``ValueError`` na duvida.
+
+    A aspa so abre um campo no comeco da linha ou logo depois de ``;``/``,``; e
+    so o fecha quando vem antes de ``;``/``,``/fim de linha (``""`` e aspa
+    escapada). Aspa solta no meio de um campo nao conta. Quebra de linha dentro
+    de um campo entre aspas nao fecha o cabecalho. Duvida: numero impar de aspas
+    no cabecalho, ou aspa que fecha seguida de outro byte.
+    """
+    field_start = True
+    in_quotes = False
+    closing = False  # viu uma aspa dentro de um campo entre aspas
+    quotes = 0
+    for i, byte in enumerate(buf):
+        if byte == 0x22:
+            quotes += 1
+            if in_quotes:
+                closing = not closing  # ``""`` volta a ficar dentro do campo
+            elif field_start:
+                in_quotes = True
+                field_start = False
+            continue
+        if closing:  # a aspa anterior fechou o campo: tem que vir fim de campo
+            if byte not in b";,\r\n":
+                raise ValueError("aspa depois do campo")
+            in_quotes = closing = False
+        if in_quotes:
+            continue
+        if byte in b"\r\n":
+            if quotes % 2:
+                raise ValueError("numero impar de aspas")
+            return i
+        field_start = byte in b";,"
+    if not eof:
+        return None
+    if (in_quotes and not closing) or quotes % 2:
+        raise ValueError("aspa aberta ou impar no fim do arquivo")
+    return len(buf)
+
+
 def _csv_has_data_row(raw_file: Path) -> bool:
     """Se o CSV solto tem alguma linha de dados depois do cabecalho.
 
-    Le so o comeco do arquivo, em blocos de ``_PEEK`` bytes, e para na primeira
-    linha com conteudo: um arquivo com dados custa um bloco; so um arquivo sem
+    Le so o comeco do arquivo: o cabecalho tem de caber no primeiro bloco de
+    ``_PEEK`` bytes e depois dele a leitura segue em blocos, parando na primeira
+    linha com conteudo. Um arquivo com dados custa um bloco; so um arquivo sem
     dados (cabecalho e, no maximo, linhas em branco) e lido ate o fim. Opera em
-    bytes (``\\n``, ``\\r\\n`` e ``\\r`` fecham a linha; o BOM UTF-8 e ignorado) e
-    respeita aspas: a quebra de linha dentro de um campo entre aspas do cabecalho
-    nao o fecha. Linha em branco e a que so tem espaco ou tabulacao.
+    bytes (``\\n``, ``\\r\\n`` e ``\\r`` fecham a linha; o BOM UTF-8 e ignorado);
+    linha em branco e a que so tem espaco ou tabulacao. As aspas do cabecalho
+    seguem ``_end_of_header``.
 
-    Duvida vale como "tem dados": arquivo de zero bytes (sem cabecalho a
-    julgar) e cabecalho cuja aspa nunca fecha (o conversor repara o texto
-    cortado e le o que sobra) devolvem ``True``.
+    Duvida vale como "tem dados" (``True``): arquivo de zero bytes, cabecalho
+    maior que um bloco, aspa aberta que nunca fecha, aspas em numero impar ou
+    fora do lugar. O conversor le o que sobra desses arquivos.
     """
-    in_header = True
-    in_quotes = False
-    seen_any = False
     with open(raw_file, "rb") as fh:
-        first = True
-        while chunk := fh.read(_PEEK):
-            if first:
-                first = False
-                chunk = chunk.removeprefix(b"\xef\xbb\xbf")
-            if chunk:
-                seen_any = True
-            if in_header:
-                for i, byte in enumerate(chunk):
-                    if byte == 0x22:  # aspa
-                        in_quotes = not in_quotes
-                    elif byte in (0x0A, 0x0D) and not in_quotes:
-                        in_header = False
-                        chunk = chunk[i + 1 :]
-                        break
-                else:
-                    continue  # o cabecalho continua no proximo bloco
-            if chunk.strip(b" \t\r\n"):
+        raw = fh.read(_PEEK)
+        buf = raw.removeprefix(b"\xef\xbb\xbf")
+        if not buf:
+            return True
+        try:
+            end = _end_of_header(buf, eof=len(raw) < _PEEK)
+        except ValueError:
+            return True
+        if end is None:  # cabecalho de mais de um bloco
+            return True
+        rest = buf[end:]
+        while True:
+            if rest.strip(b" \t\r\n"):
                 return True
-    if in_header:
-        # Zero bytes (nada a julgar), ou so um cabecalho sem fim de linha: sem
-        # aspa aberta e um cabecalho sem dados; com aspa aberta, e texto cortado.
-        return not seen_any or in_quotes
-    return False
+            if not (rest := fh.read(_PEEK)):
+                return False
+
+
+def _has_data_row_or_doubt(raw_file: Path) -> bool:
+    """``_csv_has_data_row``, com arquivo ilegivel valendo "tem dados": o
+    inventario nao cai por causa de um arquivo; o erro de leitura aparece, como
+    antes, na conversao."""
+    try:
+        return _csv_has_data_row(raw_file)
+    except OSError as exc:
+        logger.warning("ANTT %s: nao deu para espiar o CSV: %s", raw_file.name, exc)
+        return True
 
 
 # --- Cobertura do JSON pelos CSV diarios (concessionaria, mes) ----------------
@@ -1286,7 +1329,7 @@ class AnttLakeConverter:
                 and names is None
                 and suffix == ".csv"
                 and ds_id not in HEADERLESS_COLUMNS  # 1a linha pode ser dado
-                and not _csv_has_data_row(raw_file)
+                and not _has_data_row_or_doubt(raw_file)
             ):
                 # So cabecalho: nao ha o que converter, nao e lacuna.
                 plan.append(Planned(raw_file, skip_reason="vazio"))

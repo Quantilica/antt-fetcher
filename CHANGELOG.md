@@ -9,7 +9,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Corrigido
 
-- Inventário do lake: o CSV que só tem o cabeçalho (sem nenhuma linha de dados, como o `rntrc_ago23` publicado com 85 bytes) passa a sair do `inventory()` com o motivo `vazio`, em vez de entrar como lacuna de cobertura: não há o que converter e nenhum Parquet é esperado. Só o começo do arquivo é lido (um bloco, com dados; o arquivo inteiro só se não houver linha alguma depois do cabeçalho). BOM, `CRLF`, `CR`, quebra de linha entre aspas no cabeçalho e linhas em branco depois dele são tratados; arquivo com ao menos uma linha de dados, ZIP, JSON, arquivo de zero bytes e conjuntos publicados sem cabecalho (`volume-radar`) seguem como antes. A conversão não muda.
+- Inventário do lake: o CSV que só tem o cabeçalho (sem nenhuma linha de dados, como o `rntrc_ago23` publicado com 85 bytes) passa a sair do `inventory()` com o motivo `vazio`, em vez de entrar como lacuna de cobertura: não há o que converter e nenhum Parquet é esperado. Só o começo do arquivo é lido (um bloco, com dados; o arquivo inteiro só se não houver linha alguma depois do cabeçalho). BOM, `CRLF`, `CR`, quebra de linha entre aspas no cabeçalho e linhas em branco depois dele são tratados; arquivo com ao menos uma linha de dados, ZIP, JSON, arquivo de zero bytes e conjuntos publicados sem cabeçalho (`volume-radar`) seguem como antes. A conversão não muda.
 
 ## [0.5.4] - 2026-12-12
 

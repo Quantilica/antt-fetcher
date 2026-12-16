@@ -455,40 +455,144 @@ def test_inventory_zip_so_com_cabecalho_nao_e_marcado_vazio(tmp_path: Path) -> N
     assert plan.dataset == "acidentes-rodovias"
 
 
-def test_inventory_csv_grande_nao_e_lido_inteiro(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+class _LeituraContada:
+    """Arquivo binario que soma os bytes entregues por qualquer via de leitura
+    (``read``, ``readline``, ``readlines``, ``readinto``, iteracao)."""
+
+    def __init__(self, fh, lidos: list[int]) -> None:
+        self._fh = fh
+        self._lidos = lidos
+
+    def __enter__(self):
+        self._fh.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        return self._fh.__exit__(*exc)
+
+    def __getattr__(self, nome):
+        return getattr(self._fh, nome)
+
+    def __iter__(self):
+        return self
+
+    def __next__(self) -> bytes:
+        linha = next(self._fh)
+        self._lidos.append(len(linha))
+        return linha
+
+    def read(self, n=-1) -> bytes:
+        dados = self._fh.read(n)
+        self._lidos.append(len(dados))
+        return dados
+
+    def read1(self, n=-1) -> bytes:
+        dados = self._fh.read1(n)
+        self._lidos.append(len(dados))
+        return dados
+
+    def readline(self, n=-1) -> bytes:
+        dados = self._fh.readline(n)
+        self._lidos.append(len(dados))
+        return dados
+
+    def readlines(self, n=-1) -> list[bytes]:
+        linhas = self._fh.readlines(n)
+        self._lidos.append(sum(map(len, linhas)))
+        return linhas
+
+    def readinto(self, buf) -> int:
+        n = self._fh.readinto(buf)
+        self._lidos.append(n or 0)
+        return n
+
+
+def _bytes_lidos_no_inventario(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, conteudo: bytes
+):
     import builtins
 
     from antt_fetcher import lake
 
     raw_dir = _raw(tmp_path, "cargas")
-    linha = b"1;Fulano de Tal;TAC\n"
-    corpo = _CAB_RNTRC.encode() + linha * 200_000  # ~4 MB
-    (raw_dir / "rntrc@20261001.csv").write_bytes(corpo)
-
+    (raw_dir / "rntrc@20261001.csv").write_bytes(conteudo)
     lidos: list[int] = []
     abrir = builtins.open
 
     def espiao(file, mode="r", *args, **kwargs):
         fh = abrir(file, mode, *args, **kwargs)
-        if "b" not in mode or Path(file).suffix != ".csv":
-            return fh
-        original = fh.read
-
-        def ler(n=-1):
-            dados = original(n)
-            lidos.append(len(dados))
-            return dados
-
-        fh.read = ler  # type: ignore[method-assign]
+        if "b" in mode and Path(file).suffix == ".csv":
+            return _LeituraContada(fh, lidos)
         return fh
 
     monkeypatch.setattr(lake, "open", espiao, raising=False)
     (plan,) = converter.inventory(raw_dir.parent)
+    return plan, sum(lidos), lake._PEEK
+
+
+def test_inventory_csv_grande_nao_e_lido_inteiro(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corpo = _CAB_RNTRC.encode() + b"1;Fulano de Tal;TAC\n" * 200_000  # ~4 MB
+    plan, lidos, peek = _bytes_lidos_no_inventario(tmp_path, monkeypatch, corpo)
     assert plan.dataset == "rntrc"
-    assert 0 < sum(lidos) <= 2 * lake._PEEK
-    assert sum(lidos) < len(corpo) // 10
+    assert 0 < lidos <= 2 * peek
+    assert lidos < len(corpo) // 10
+
+
+def test_inventory_csv_com_aspa_aberta_no_cabecalho_nao_e_lido_inteiro(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corpo = b'cpf;"nome\n' + b"1;Fulano de Tal\n" * 200_000
+    plan, lidos, peek = _bytes_lidos_no_inventario(tmp_path, monkeypatch, corpo)
+    assert plan.skip_reason is None
+    assert plan.dataset == "rntrc"
+    assert 0 < lidos <= 2 * peek
+
+
+@pytest.mark.parametrize(
+    "conteudo",
+    [
+        b'a;b"c\n1;2\n3;4"\n',  # aspa solta no meio do campo
+        b'a;b"c\n1;"x\n',
+        b'a;b"c\n',  # so o cabecalho, mas com numero impar de aspas: duvida
+        b'"a;b\n',  # aspa aberta que nunca fecha
+        b'"a"x;b\n',  # aspa de fechamento seguida de outro byte
+    ],
+)
+def test_inventory_csv_com_aspas_estranhas_tem_dados(
+    tmp_path: Path, conteudo: bytes
+) -> None:
+    plan = _plano_de(tmp_path, "rntrc@20261001.csv", conteudo)
+    assert plan.skip_reason is None
+    assert plan.dataset == "rntrc"
+
+
+def test_inventory_csv_com_aspas_bem_formadas_no_cabecalho_segue_vazio(
+    tmp_path: Path,
+) -> None:
+    cab = b'"cpf,cnpj";"nome ""social""",x\r\n'
+    assert _plano_de(tmp_path, "rntrc@20261001.csv", cab).skip_reason == "vazio"
+
+
+def test_inventory_arquivo_ilegivel_nao_derruba_o_inventario(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from antt_fetcher import lake
+
+    raw_dir = _raw(tmp_path, "cargas")
+    (raw_dir / "rntrc@20261001.csv").write_bytes(_CAB_RNTRC.encode())
+    (raw_dir / "ciot@20261001.csv").write_bytes(b"a\n1\n")
+
+    def falha(_path):
+        raise PermissionError("sem acesso")
+
+    monkeypatch.setattr(lake, "_csv_has_data_row", falha)
+    plan = {p.path.name: p for p in converter.inventory(raw_dir.parent)}
+    # Na duvida, o comportamento antigo: planejado, a conversao relata o erro.
+    assert plan["rntrc@20261001.csv"].dataset == "rntrc"
+    assert plan["rntrc@20261001.csv"].skip_reason is None
+    assert plan["ciot@20261001.csv"].dataset == "ciot"
 
 
 def test_inventory_zip_e_diretorio_inexistente(tmp_path: Path) -> None:
