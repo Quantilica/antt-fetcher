@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import zipfile
+from decimal import Decimal
 from pathlib import Path
 
 import polars as pl
@@ -82,8 +83,8 @@ def test_convert_volume_pedagio_and_acidentes(tmp_path: Path) -> None:
 
     parquet_pedagio = list((ds_pedagio / "ano=2024").glob("*.parquet"))[0]
     df_pedagio = pl.read_parquet(parquet_pedagio)
-    assert "concessionaria" in df_pedagio.columns
-    assert "mes_ano" in df_pedagio.columns
+    assert "nome_concessionaria" in df_pedagio.columns
+    assert "data_trafego" in df_pedagio.columns
     assert "\t" not in "".join(df_pedagio.columns)
 
     ds_acidentes = lake_dir / "antt" / "acidentes-rodovias"
@@ -114,7 +115,7 @@ def test_convert_antt_utf8_encoding(tmp_path: Path) -> None:
     ds = lake_dir / "antt" / "volume-trafego-praca-pedagio" / "ano=2024"
     df = pl.read_parquet(list(ds.glob("*.parquet"))[0])
     assert df["sentido"][0] == "SÃO PAULO"
-    assert df["concessionaria"][0] == "RODOVIA DOS TAMOIOS - LITORAL NORTE"
+    assert df["nome_concessionaria"][0] == "RODOVIA DOS TAMOIOS - LITORAL NORTE"
 
 
 def _partitions(ds_dir: Path) -> dict[str, int]:
@@ -148,7 +149,9 @@ def test_row_without_valid_year_goes_to_quarantine(tmp_path: Path, caplog) -> No
     """Sem fallback silencioso 2024: linha sem ano vai para a quarentena."""
     raw_dir = tmp_path / "raw" / "rodovias"
     raw_dir.mkdir(parents=True)
-    csv = "data;km\n12/05/2019;1\n;2\nlixo;3\n"
+    # Vazio e ano fora de 1900-2100 não têm ano válido (data ilegível não passaria
+    # no contrato: seria falha de cast e derrubaria o arquivo).
+    csv = "data;km\n12/05/2019;1\n;2\n01/01/1800;3\n"
     (raw_dir / "acidentes_rodovias@20261101.csv").write_text(csv, "utf-8")
 
     with caplog.at_level("WARNING"):
@@ -164,7 +167,7 @@ def test_no_year_anywhere_is_an_error_not_2024(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw" / "rodovias"
     raw_dir.mkdir(parents=True)
     (raw_dir / "acidentes_rodovias@20261101.csv").write_text(
-        "tipo;km\nCOLISAO;1\n", "utf-8"
+        "tipo_de_ocorrencia;km\nCOLISAO;1\n", "utf-8"
     )
     res = converter.convert(raw_dir.parent, tmp_path / "lake")
     assert res.converted == 0
@@ -176,7 +179,10 @@ def test_rntrc_snapshot_partitions_by_declared_period(tmp_path: Path) -> None:
     """RNTRC é retrato mensal: o ano vem do nome, não da data de cadastro."""
     raw_dir = tmp_path / "raw" / "cargas"
     raw_dir.mkdir(parents=True)
-    csv = "nome_transportador;data;cep\nA;15/03/1998;01000\nB;02/07/2011;02000\n"
+    csv = (
+        "nome_transportador;data_primeiro_cadastro;cep\n"
+        "A;15/03/1998;01000-000\nB;02/07/2011;02000-000\n"
+    )
     (raw_dir / "transportadores_rntrc_12_2024@20261101.csv").write_text(csv, "utf-8")
 
     res = converter.convert(raw_dir.parent, tmp_path / "lake")
@@ -203,11 +209,11 @@ def test_latin1_decodes_and_reconversion_is_idempotent(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw" / "rodovias"
     raw_dir.mkdir(parents=True)
     (raw_dir / "acidentes_rodovias@20261101.csv").write_bytes(
-        "data;local\n01/01/2020;SÃO JOSÉ\n01/01/2021;AÇAÍ\n".encode("latin-1")
+        "data;trecho\n01/01/2020;SÃO JOSÉ\n01/01/2021;AÇAÍ\n".encode("latin-1")
     )
     converter.convert(raw_dir.parent, tmp_path / "lake")
     p = tmp_path / "lake" / "antt" / "acidentes-rodovias" / "ano=2020"
-    assert pl.read_parquet(next(p.glob("*.parquet")))["local"][0] == "SÃO JOSÉ"
+    assert pl.read_parquet(next(p.glob("*.parquet")))["trecho"][0] == "SÃO JOSÉ"
     res = converter.convert(raw_dir.parent, tmp_path / "lake")
     assert res.converted == 0
     assert res.skipped == 2
@@ -243,7 +249,11 @@ def test_rntrc_snapshot_usa_periodo_do_nome_original_no_manifest(
     raw_dir = tmp_path / "raw" / "cargas"
     raw_dir.mkdir(parents=True)
     raw = raw_dir / "rntrc@20201101.csv"
-    raw.write_text("rntrc;cadastro\n1;01/01/1999\n2;05/05/2010\n", encoding="utf-8")
+    raw.write_text(
+        "numero_rntrc;data_primeiro_cadastro\n000000001;01/01/1999\n"
+        "000000002;05/05/2010\n",
+        encoding="utf-8",
+    )
     _write_manifest(raw, "https://x/download/transportadores_rntrc_10_2020.csv")
     res = converter.convert(raw_dir.parent, tmp_path / "lake")
     assert not res.errors, res.errors
@@ -310,7 +320,7 @@ def test_cp1252_com_bytes_indefinidos_nao_quebra(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw" / "rodovias"
     raw_dir.mkdir(parents=True)
     (raw_dir / "acidentes-rodovias@20261028.csv").write_bytes(
-        b"data;local\n01/01/2020;S\xc3O \x8d\n01/01/2020;A\x90\n"
+        b"data;trecho\n01/01/2020;S\xc3O \x8d\n01/01/2020;A\x90\n"
     )
     res = converter.convert(raw_dir.parent, tmp_path / "lake")
     assert not res.errors, res.errors
@@ -620,9 +630,13 @@ def test_ciot_particiona_pelo_periodo_do_nome_original(tmp_path: Path) -> None:
     assert _partitions(ds) == {"ano=2026": 4}
     assert not check_dataset(ds)
     df = pl.read_parquet(next(ds.rglob("*.parquet")))
-    assert df.columns[:3] == ["municipio_origem", "uf_origem", "municipio_destino"]
-    assert "Paulínia" in df["municipio_destino"].to_list()
-    assert df.schema["quantidade_ciots"] == pl.String
+    assert df.columns[:3] == [
+        "nome_municipio_origem",
+        "sigla_uf_origem",
+        "nome_municipio_destino",
+    ]
+    assert "Paulínia" in df["nome_municipio_destino"].to_list()
+    assert df.schema["quantidade_ciots"] == pl.Int32
 
 
 def test_ciot_sem_manifesto_da_erro_e_inventory_o_lista(tmp_path: Path) -> None:
@@ -649,8 +663,9 @@ def test_vale_pedagio_particiona_por_ano_de_emissao(tmp_path: Path) -> None:
     assert _partitions(ds) == {"ano=2025": 3, "ano=2026": 1}
     assert not check_dataset(ds)
     df = pl.read_parquet(next((ds / "ano=2025").glob("*.parquet")))
-    assert "mes_de_emissao" in df.columns
-    assert df["valor_dos_vpos"].to_list()[0] == "2083658.08"
+    assert "mes" in df.columns
+    assert "ano" not in df.columns  # é a partição
+    assert df["valor_vpos"].to_list()[0] == Decimal("2083658.08")
     (plan,) = converter.inventory(raw_dir.parent)
     assert plan.dataset == "vale-pedagio-obrigatorio"
 
@@ -665,8 +680,8 @@ def test_investimentos_particiona_pela_coluna_ano(tmp_path: Path) -> None:
     assert _partitions(ds) == {"ano=2010": 3, "ano=2025": 1}
     assert not check_dataset(ds)
     df = pl.read_parquet(next((ds / "ano=2010").glob("*.parquet")))
-    assert {"concessionaria", "valor"} <= set(df.columns)
-    assert "AUTOPISTA FERNÃO DIAS" in df["concessionaria"].to_list()
+    assert {"nome_concessionaria", "valor_investimento"} <= set(df.columns)
+    assert "AUTOPISTA FERNÃO DIAS" in df["nome_concessionaria"].to_list()
     (plan,) = converter.inventory(raw_dir.parent)
     assert plan.dataset == "investimentos"
 
@@ -685,8 +700,8 @@ def test_praca_de_pedagio_cadastro_particiona_pelo_carimbo(tmp_path: Path) -> No
     assert _partitions(ds) == {"ano=2026": 3}
     assert not check_dataset(ds)
     df = pl.read_parquet(next(ds.rglob("*.parquet")))
-    assert df["ano_do_pnv_snv"].to_list() == ["2019"] * 3
-    assert df["latitude"].to_list()[0] == "-21.552594"
+    assert df["ano_pnv_snv"].to_list() == [2019] * 3
+    assert df["latitude"].to_list()[0] == -21.552594
     (plan,) = converter.inventory(raw_dir.parent)
     assert plan.dataset == "praca-de-pedagio"
 
@@ -711,8 +726,8 @@ def test_possiveis_infratores_particiona_por_data_da_passagem(
     assert _partitions(ds) == {"ano=2025": 1, "ano=2026": 3}
     assert not check_dataset(ds)
     df = pl.read_parquet(next((ds / "ano=2026").glob("*.parquet")))
-    assert "Veículo Médio" in df["tipo_de_veiculo"].to_list()
-    assert df["velocidade"].to_list()[0] == "101 - 120 "
+    assert "Veículo Médio" in df["tipo_veiculo"].to_list()
+    assert df["faixa_velocidade"].to_list()[0] == "101 - 120 "
     (plan,) = converter.inventory(raw_dir.parent)
     assert plan.dataset == "quantidade-possiveis-infratores"
 
@@ -734,8 +749,8 @@ def test_volume_radar_particiona_por_data_da_passagem(tmp_path: Path) -> None:
     assert _partitions(ds) == {"ano=2024": 3, "ano=2025": 1}
     assert not check_dataset(ds)
     df = pl.read_parquet(next((ds / "ano=2024").glob("*.parquet")))
-    assert "Vila Propício" in df["municipio"].to_list()
-    assert "Ônibus" in df["tipo_de_veiculo"].to_list()
+    assert "Vila Propício" in df["nome_municipio"].to_list()
+    assert "Ônibus" in df["tipo_veiculo"].to_list()
     (plan,) = converter.inventory(raw_dir.parent)
     assert plan.dataset == "volume-radar"
 
@@ -778,9 +793,9 @@ def test_volume_sat_json_multidocumento_particiona_por_ano(tmp_path: Path) -> No
     assert _partitions(ds) == {"ano=2024": 1, "ano=2025": 2, "ano=2026": 2}
     assert not check_dataset(ds)
     df = pl.read_parquet(next((ds / "ano=2025").glob("*.parquet")))
-    assert df.schema["volume_total"] == pl.String  # tudo texto, como no CSV
-    assert "ELOVIAS" in df["concessionaria"].to_list()
-    assert "Duque de Caxias" in df["municipio"].to_list()
+    assert df.schema["quantidade_veiculos"] == pl.Int32  # o JSON traz número
+    assert "ELOVIAS" in df["nome_concessionaria"].to_list()
+    assert "Duque de Caxias" in df["nome_municipio"].to_list()
     # Reconversao idempotente.
     again = converter.convert(raw_dir.parent, tmp_path / "lake")
     assert again.converted == 0 and again.skipped == 3
@@ -829,7 +844,7 @@ def test_volume_sat_json_nao_repete_concessionaria_com_csv_diario(
     assert not res.errors, res.errors
     ds = tmp_path / "lake" / "antt" / "volume-sat"
     df = pl.concat([pl.read_parquet(f) for f in ds.rglob("*.parquet")], how="diagonal")
-    contagem = dict(df.group_by("concessionaria").agg(pl.len()).iter_rows())
+    contagem = dict(df.group_by("nome_concessionaria").agg(pl.len()).iter_rows())
     assert contagem == {"NOVA ROTA DO OESTE": 2, "ELOVIAS": 1}
 
 
@@ -1019,7 +1034,7 @@ def test_csv_com_aspas_e_aspa_interna_sem_escape_e_reparado(tmp_path: Path) -> N
     assert not res.errors, res.errors
     ds = tmp_path / "lake" / "antt" / "acidentes-rodovias"
     df = pl.read_parquet(next((ds / "ano=2023").glob("*.parquet")))
-    tipos = df["tipo_de_acidente"].to_list()
+    tipos = df["tipo_acidente"].to_list()
     assert len(tipos) == 4
     assert 'Choque - Defensa, barreira ou "submarino' in tipos
     assert 'Ja "escapada" certa' in tipos
@@ -1068,12 +1083,12 @@ def test_csv_cortado_no_meio_de_campo_com_aspa_aberta_mantem_a_linha(
     df = pl.read_parquet(
         ds / "ano=2025" / next((ds / "ano=2025").glob("*.parquet")).name
     )
-    cortada = df.filter(pl.col("identificador") == "TH3")
-    assert cortada["faixa_de_velocidade"].to_list() == ["51 - 80 K"]
-    assert cortada["tipo_de_veiculo"].to_list() == [None]
-    assert cortada["volume_total"].to_list() == [None]
-    inteira = df.filter(pl.col("identificador") == "TH2")
-    assert inteira["volume_total"].to_list() == ["2"]
+    cortada = df.filter(pl.col("identificador_equipamento") == "TH3")
+    assert cortada["faixa_velocidade"].to_list() == ["51 - 80 K"]
+    assert cortada["tipo_veiculo"].to_list() == [None]
+    assert cortada["quantidade_veiculos"].to_list() == [None]
+    inteira = df.filter(pl.col("identificador_equipamento") == "TH2")
+    assert inteira["quantidade_veiculos"].to_list() == [2]
 
 
 def test_csv_cortado_dentro_do_primeiro_campo_mantem_a_linha(tmp_path: Path) -> None:
@@ -1086,7 +1101,7 @@ def test_csv_cortado_dentro_do_primeiro_campo_mantem_a_linha(tmp_path: Path) -> 
     total = sum(pl.read_parquet(f).height for f in ds.glob("ano=*/*.parquet"))
     assert total == 3
     df = pl.concat([pl.read_parquet(f) for f in ds.glob("ano=*/*.parquet")])
-    assert "CONCESSIONARIA EXE" in df["concessionaria"].to_list()
+    assert "CONCESSIONARIA EXE" in df["nome_concessionaria"].to_list()
 
 
 def test_repair_stray_quotes_so_fecha_campo_quando_o_texto_acaba_aberto(
@@ -1127,8 +1142,8 @@ def test_volume_radar_sem_cabecalho_usa_o_cabecalho_do_conjunto(
     ds = tmp_path / "lake" / "antt" / "volume-radar"
     assert _partitions(ds) == {"ano=2022": 1, "ano=2024": 1}
     df = pl.read_parquet(next((ds / "ano=2022").glob("*.parquet")))
-    assert df["concessionaria"].to_list() == ["AUTOPISTA"]
-    assert df["volume_total"].to_list() == ["650"]
+    assert df["nome_concessionaria"].to_list() == ["AUTOPISTA"]
+    assert df["quantidade_veiculos"].to_list() == [650]
 
 
 # --- identidade por recurso (URL do manifesto) -------------------------------
@@ -1138,6 +1153,15 @@ _RID_B = "bbbb2222-0000-4000-8000-000000000002"
 _RID_C = "cccc3333-0000-4000-8000-000000000003"
 
 
+def _cabecalho_basico(name: str) -> str:
+    """Cabeçalho mínimo (data e quilômetro) com os nomes da fonte de cada conjunto."""
+    if name.startswith(("volume-radar", "quantidade-possiveis-infratores")):
+        return "data_da_passagem;km_m\n"
+    if name.startswith("volume-sat"):
+        return "data_de_passagem;km_m\n"
+    return "data;km\n"
+
+
 def _raw_com_manifesto(
     raw_dir: Path, name: str, rid: str, nome_fonte: str, linhas: str, sha: str = ""
 ) -> Path:
@@ -1145,7 +1169,7 @@ def _raw_com_manifesto(
     import json
 
     raw = raw_dir / name
-    raw.write_text("data;km\n" + linhas, encoding="utf-8")
+    raw.write_text(_cabecalho_basico(name) + linhas, encoding="utf-8")
     Path(str(raw) + ".manifest.json").write_text(
         json.dumps({"url": _RES.format(rid=rid, nome=nome_fonte), "sha256": sha}),
         encoding="utf-8",
@@ -1347,7 +1371,7 @@ def test_mesmo_conteudo_sob_dois_nomes_sem_manifesto_entra_uma_vez(
     """Sem manifesto nao ha URL; o mesmo carimbo e o mesmo conteudo bastam para
     nao ler duas vezes (nome nu e nome com chave de recurso)."""
     raw_dir = _raw(tmp_path, "rodovias")
-    conteudo = "data;km\n01/01/2024;1\n01/02/2024;2\n"
+    conteudo = "data_de_passagem;km_m\n01/01/2024;1\n01/02/2024;2\n"
     nu = raw_dir / "volume-sat@20261103.csv"
     com_chave = (
         raw_dir / "volume-sat_trafego-de-veiculos-sat-via040-061f7512@20261103.csv"
@@ -1355,7 +1379,7 @@ def test_mesmo_conteudo_sob_dois_nomes_sem_manifesto_entra_uma_vez(
     for f in (nu, com_chave):
         f.write_text(conteudo, encoding="utf-8")
     outro = raw_dir / "volume-sat_trafego-de-veiculos-sat-viasul-2178030c@20261103.csv"
-    outro.write_text("data;km\n01/01/2024;9\n", encoding="utf-8")
+    outro.write_text("data_de_passagem;km_m\n01/01/2024;9\n", encoding="utf-8")
     plan = {p.path.name: p for p in converter.inventory(raw_dir.parent)}
     assert plan[nu.name].skip_reason == "gemeo"
     assert plan[com_chave.name].skip_reason is None
@@ -1385,7 +1409,9 @@ def test_raaf_slug_do_pacote_alimenta_o_conjunto_do_lake(tmp_path: Path) -> None
         '"N\xe3o";"FCA";"03/01/2010";"Itumirim"\n'.encode("latin-1")
     )
     (raw_dir / f"{_RAAF}_indice-de-acidentes-a78db647@20250710.csv").write_text(
-        "concessionaria;ano;indice\nEFC;2006;7,43\nEFC;2007;4,49\n", encoding="utf-8"
+        "concessionaria;ano;indice_de_acidentes_por_milhao_de_trem_km\n"
+        "EFC;2006;7,43\nEFC;2007;4,49\n",
+        encoding="utf-8",
     )
     plan = {p.path.name: p for p in converter.inventory(raw_dir.parent)}
     assert {p.dataset for p in plan.values()} == {ds_id}
@@ -1455,7 +1481,7 @@ def test_volume_sat_diario_e_mensal_se_distinguem_por_granularidade(
     assert _granularidades(ds) == {"dia": 2, "mes": 1}
     total_dia = (
         pl.concat([pl.read_parquet(f) for f in ds.rglob("*.parquet")], how="diagonal")
-        .filter(pl.col("granularidade") == "dia")["volume_total"]
+        .filter(pl.col("granularidade") == "dia")["quantidade_veiculos"]
         .cast(pl.Int64)
         .sum()
     )
@@ -1540,7 +1566,7 @@ def test_volume_radar_granularidade_por_arquivo_e_sem_data(tmp_path: Path) -> No
     raw_dir = _raw(tmp_path, "rodovias")
     (raw_dir / "volume-radar@20260928.csv").write_text(
         "concessionaria;data_da_passagem;volume_total\n"
-        "A;16/01/2026;1\nA;17/01/2026;2\nA;sem data;3\n",
+        "A;16/01/2026;1\nA;17/01/2026;2\nA;;3\n",
         encoding="utf-8",
     )
     (raw_dir / "volume-radar_radar-x-aaaa1111@20260728.csv").write_text(
@@ -1566,7 +1592,7 @@ def test_outros_conjuntos_nao_ganham_granularidade(tmp_path: Path) -> None:
 # --- JSON do SAT depende dos CSV: a escrita nao pode ficar velha -------------
 def _linhas_por_concessionaria(ds: Path) -> dict[str, int]:
     df = pl.concat([pl.read_parquet(f) for f in ds.rglob("*.parquet")], how="diagonal")
-    return dict(df.group_by("concessionaria").agg(pl.len()).iter_rows())
+    return dict(df.group_by("nome_concessionaria").agg(pl.len()).iter_rows())
 
 
 def test_volume_sat_csv_que_chega_depois_tira_do_parquet_antigo_do_json(
@@ -1727,15 +1753,21 @@ def test_volume_sat_dias_do_json_mais_recentes_no_mesmo_mes_entram_no_lake(
     ds = lake / "antt" / "volume-sat"
     assert _partitions(ds) == {"ano=2026": 4}
     df = pl.concat([pl.read_parquet(f) for f in ds.rglob("*.parquet")], how="diagonal")
+    from datetime import date
+
     pares = sorted(
-        zip(df["data_de_passagem"].to_list(), df["volume_total"].to_list(), strict=True)
+        zip(
+            df["data_passagem"].to_list(),
+            df["quantidade_veiculos"].to_list(),
+            strict=True,
+        )
     )
     # 25/10 e 27/10 vieram do CSV (volume 10, nao 99); 28/10 e 31/10 vieram do JSON.
     assert pares == [
-        ("2026-10-28", "30"),
-        ("2026-10-31", "40"),
-        ("25/10/2026", "10"),
-        ("27/10/2026", "20"),
+        (date(2026, 10, 25), 10),
+        (date(2026, 10, 27), 20),
+        (date(2026, 10, 28), 30),
+        (date(2026, 10, 31), 40),
     ]
 
     # Quando chega um CSV diario mais novo cobrindo tambem 28/10 e 31/10,
@@ -1875,7 +1907,7 @@ def test_colisao_de_id8_so_afeta_o_conjunto_dela(tmp_path: Path) -> None:
         "01/01/2024;2\n",
     )  # fmt: skip
     ok = _raw(tmp_path, "cargas") / "rntrc@20250101.csv"
-    ok.write_text("nome;numero\nA;1\n", encoding="utf-8")
+    ok.write_text("nome_transportador;numero_rntrc\nA;000000001\n", encoding="utf-8")
     _write_manifest(ok, "https://x/resource/" + _RID_B + "/download/rntrc_01_2025.csv")
 
     res = converter.convert(raw_dir.parent, tmp_path / "lake", datasets=["rntrc"])

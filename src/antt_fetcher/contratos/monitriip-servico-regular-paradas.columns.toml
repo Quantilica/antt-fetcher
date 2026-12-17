@@ -1,0 +1,99 @@
+# Contrato de colunas do dataset antt/monitriip-servico-regular-paradas.
+
+[dataset]
+id = "monitriip-servico-regular-paradas"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo_viagem"
+nome_na_fonte = ["codigo_viagem"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código de identificação da viagem do serviço regular; todas as paradas da mesma viagem repetem o código."
+
+[[coluna]]
+nome = "cnpj"
+nome_na_fonte = ["cnpj"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "CNPJ da transportadora, com 14 dígitos e sem máscara."
+
+[[coluna]]
+nome = "placa"
+nome_na_fonte = ["placa"]
+tipo = "string"
+descricao = "Placa do veículo, nos padrões antigo (AAA0000) e Mercosul (AAA0A00); alguns valores trazem erros de digitação da fonte, mantidos como vieram."
+
+[[coluna]]
+nome = "codigo_motivo_parada"
+nome_na_fonte = ["motivo_parada"]
+tipo = "string"
+descricao = "Código do motivo da parada, de 0 a 10. O dicionário da fonte não lista os significados."
+
+[[coluna]]
+nome = "latitude"
+nome_na_fonte = ["latitude"]
+tipo = "float64"
+unidade = "graus"
+descricao = "Latitude do ponto da parada, em graus decimais (WGS 84), com até 20 casas decimais. A fonte mistura ponto e vírgula como separador decimal entre arquivos; os dois são lidos."
+
+[[coluna]]
+nome = "longitude"
+nome_na_fonte = ["longitude"]
+tipo = "float64"
+unidade = "graus"
+descricao = "Longitude do ponto da parada, em graus decimais (WGS 84), com até 20 casas decimais. A fonte mistura ponto e vírgula como separador decimal entre arquivos; os dois são lidos."
+
+[[coluna]]
+nome = "pdop"
+nome_na_fonte = ["pdop"]
+tipo = "float64"
+descricao = "PDOP (Position Dilution of Precision) do receptor de posicionamento no momento da parada: quanto menor, mais precisa a posição. A fonte mistura ponto e vírgula como separador decimal entre arquivos; os dois são lidos."
+
+[[coluna]]
+nome = "momento_parada"
+nome_na_fonte = ["data_parada"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Data e hora da parada, no horário local da fonte (Brasília, UTC-3), como a fonte grava: dd-mm-aaaa hh:mm:ss (por exemplo 10-12-2020 20:35:44). Fica texto porque o motor de tipos ainda não lê instante com hífen entre dia, mês e ano; o ano da partição `ano` sai desta coluna."
+
+[[coluna]]
+nome = "numero_imei"
+nome_na_fonte = ["numero_imei"]
+tipo = "string"
+descricao = "Número IMEI do equipamento de transmissão (15 dígitos); alguns equipamentos trazem um identificador hexadecimal no lugar."
+
+[[coluna]]
+nome = "numero_linha"
+nome_na_fonte = ["nu_linha"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Número da linha do serviço regular, com 8 dígitos e zeros à esquerda, como a fonte grava."
+
+[[coluna]]
+nome = "tipo_viagem"
+nome_na_fonte = ["tipo_viagem"]
+tipo = "string"
+descricao = "Tipo da viagem: Regular ou Extra seguido de número de ordem (Extra01, Extra02 e assim por diante)."
+
+[[coluna]]
+nome = "data_viagem_programada"
+nome_na_fonte = ["data_viagem_progamada", "data_viagem_programada"]
+tipo = "date"
+formato = "ymd"
+descricao = "Data programada da viagem. A fonte grafa o cabeçalho como progamada."
+
+[[coluna]]
+nome = "hora_viagem_programada"
+nome_na_fonte = ["hora_viagem_progamada", "hora_viagem_programada"]
+tipo = "string"
+descricao = "Hora programada da viagem, como a fonte grava (hh:mm:ss, com ou sem fração de segundo zerada). A fonte grafa o cabeçalho como progamada. Fica texto porque o contrato não tem tipo de hora do dia; a data está em `data_viagem_programada`."
+
+[[coluna]]
+nome = "sentido_linha_volta"
+nome_na_fonte = ["sentido_linha"]
+tipo = "bool"
+verdadeiro = ["1"]
+falso = ["0"]
+descricao = "Sentido da viagem na linha: falso para ida (0 na fonte) e verdadeiro para volta (1 na fonte)."

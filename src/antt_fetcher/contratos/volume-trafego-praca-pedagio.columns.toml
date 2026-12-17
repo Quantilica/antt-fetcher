@@ -1,0 +1,66 @@
+# Contrato de colunas do dataset antt/volume-trafego-praca-pedagio.
+
+[dataset]
+id = "volume-trafego-praca-pedagio"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "nome_concessionaria"
+nome_na_fonte = ["concessionaria"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome da concessionária que prestou as informações, como a fonte o publica (varia entre arquivos: com ou sem razão social completa, caixa alta ou baixa)."
+
+[[coluna]]
+nome = "data_trafego"
+nome_na_fonte = ["mes_ano"]
+tipo = "date"
+formato = ["dmy", "mmaaaa"]
+chave_cruzamento = true
+descricao = "Data de referência do volume. Os arquivos diários trazem o dia (dd/mm/aaaa); os mensais de 2010 a 2023 trazem o dia 01 de cada mês; os mensais consolidados de 2024 em diante trazem só mês e ano (mm/aaaa) e então a coluna guarda o primeiro dia do mês. A coluna `granularidade` diz se o arquivo é diário ou mensal."
+
+[[coluna]]
+nome = "sentido"
+nome_na_fonte = ["sentido"]
+tipo = "string"
+descricao = "Orientação de direção da praça (Crescente ou Decrescente, em grafias variadas: caixa alta, baixa e com espaço no fim)."
+
+[[coluna]]
+nome = "nome_praca_pedagio"
+nome_na_fonte = ["praca"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome dado à praça de pedágio; formato livre, que varia entre concessionárias (por exemplo 2 (Vargem), P01 - Floresta)."
+
+[[coluna]]
+nome = "tipo_cobranca"
+nome_na_fonte = ["tipo_cobranca"]
+tipo = "string"
+descricao = "Tipo de cobrança: Manual, Automática, OCR/PLACA ou N/I (não informado)."
+
+[[coluna]]
+nome = "categoria_veiculo"
+nome_na_fonte = ["categoria", "categoria_eixo"]
+tipo = "string"
+descricao = "Categoria do veículo na tabela de tarifas, como a fonte grava. Os arquivos até 2022 a chamam de `categoria` (Categoria 6, Veículo Comercial 3 eixos); os de 2024 em diante, de `categoria_eixo` (um código de 1 a 20 ou o texto da categoria por eixos)."
+
+[[coluna]]
+nome = "tipo_veiculo"
+nome_na_fonte = ["tipo_de_veiculo"]
+tipo = "string"
+descricao = "Classificação do veículo (Comercial, Passeio, Moto, Veículo Pequeno), em grafias variadas de caixa."
+
+[[coluna]]
+nome = "quantidade_veiculos"
+nome_na_fonte = ["volume_total"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "veículos"
+descricao = "Volume total de veículos que passaram na praça. A fonte grava com vírgula decimal e duas casas (13,00); poucas linhas têm fração ou valor negativo, mantidos como vieram."
+
+[[coluna]]
+nome = "granularidade"
+nome_na_fonte = ["granularidade"]
+tipo = "string"
+descricao = "Granularidade do arquivo de origem, calculada pelo conversor (não existe na fonte): `dia` quando o arquivo traz o volume dia a dia, `mes` quando é mensal; nulo quando o arquivo não tem coluna de data. Somar `dia` e `mes` do mesmo período conta o tráfego duas vezes."

@@ -1,0 +1,85 @@
+# Contrato de colunas do dataset antt/rntrc.
+
+[dataset]
+id = "rntrc"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "nome_transportador"
+nome_na_fonte = ["nome_transportador"]
+tipo = "string"
+descricao = "Nome do transportador (pessoa física ou razão social), como a fonte grava; nos arquivos até abril de 2024 o nome vem com uma tabulação no início."
+
+[[coluna]]
+nome = "numero_rntrc"
+nome_na_fonte = ["numero_rntrc"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Número do RNTRC (Registro Nacional de Transportadores Rodoviários de Cargas) do transportador, com 9 dígitos e zeros à esquerda."
+
+[[coluna]]
+nome = "data_primeiro_cadastro"
+nome_na_fonte = ["data_primeiro_cadastro"]
+tipo = "date"
+formato = "dmy"
+descricao = "Data em que o transportador fez o primeiro cadastro no RNTRC."
+
+[[coluna]]
+nome = "data_validade_rntrc"
+nome_na_fonte = ["validade_rntrc"]
+tipo = "date"
+formato = "dmy"
+descricao = "Data de validade do RNTRC. Só existe nos arquivos até abril de 2024; nos de maio de 2024 em diante fica nulo."
+
+[[coluna]]
+nome = "situacao_rntrc"
+nome_na_fonte = ["situacao_rntrc"]
+tipo = "string"
+descricao = "Situação do RNTRC (ATIVO, PENDENTE, SUSPENSO e outras)."
+
+[[coluna]]
+nome = "cpf_cnpj_transportador"
+nome_na_fonte = ["cpfcnpjtransportador"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "CPF ou CNPJ do transportador, como a fonte publica: o CNPJ completo e formatado (99.999.999/9999-99) e o CPF anonimizado pela fonte (999.***.***-99); alguns valores vêm truncados. Não há remoção da máscara. Só existe nos arquivos de maio de 2024 em diante."
+
+[[coluna]]
+nome = "categoria_transportador"
+nome_na_fonte = ["categoria_transportador"]
+tipo = "string"
+descricao = "Categoria do transportador: ETC (empresa de transporte rodoviário de cargas), CTC (cooperativa de transporte rodoviário de cargas) ou TAC (transportador autônomo de cargas). Só existe nos arquivos de maio de 2024 em diante."
+
+[[coluna]]
+nome = "cep_formatado"
+nome_na_fonte = ["cep"]
+tipo = "string"
+descricao = "CEP do transportador, como a fonte publica, com hífen (99999-999); alguns valores vêm incompletos (02443-   ) ou como um hífen só. Só existe nos arquivos de maio de 2024 em diante."
+
+[[coluna]]
+nome = "nome_municipio"
+nome_na_fonte = ["municipio"]
+tipo = "string"
+descricao = "Nome do município do transportador, em caixa alta, como a fonte grava. Só existe nos arquivos de maio de 2024 em diante."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["uf"]
+tipo = "string"
+descricao = "Sigla da unidade da federação do transportador. Só existe nos arquivos de maio de 2024 em diante."
+
+[[coluna]]
+nome = "equiparado"
+nome_na_fonte = ["equiparado"]
+tipo = "bool"
+verdadeiro = ["Sim"]
+falso = ["Não"]
+descricao = "Se o transportador é uma ETC equiparada, isto é, com até 3 veículos automotores na frota (Sim ou Não). Só existe nos arquivos de maio de 2024 em diante."
+
+[[coluna]]
+nome = "data_situacao_rntrc"
+nome_na_fonte = ["data_situacao_rntrc"]
+tipo = "date"
+formato = "dmy"
+descricao = "Data da última atualização da situação do RNTRC. Só existe nos arquivos de maio de 2024 em diante."

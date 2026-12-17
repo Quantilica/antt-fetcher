@@ -1,0 +1,110 @@
+# Contrato de colunas do dataset antt/quantidade-possiveis-infratores.
+
+[dataset]
+id = "quantidade-possiveis-infratores"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "nome_concessionaria"
+nome_na_fonte = ["concessionaria"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome da concessionária que prestou as informações, como a fonte o publica (varia entre arquivos: com ou sem razão social completa, caixa alta ou baixa)."
+
+[[coluna]]
+nome = "identificador_equipamento"
+nome_na_fonte = ["identificador"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome do equipamento (radar), como a concessionária o publica."
+
+[[coluna]]
+nome = "rodovia"
+nome_na_fonte = ["rodovia"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Rodovia onde o equipamento está instalado, no formato da fonte (por exemplo BR-116)."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["uf"]
+tipo = "string"
+descricao = "Sigla da unidade da federação da rodovia."
+
+[[coluna]]
+nome = "quilometro"
+nome_na_fonte = ["km_m"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "km"
+descricao = "Quilômetro do equipamento na rodovia, com a metragem em fração decimal (317.940 é o quilômetro 317,94). O dicionário da fonte dá vírgula decimal; os arquivos trazem ponto."
+
+[[coluna]]
+nome = "nome_municipio"
+nome_na_fonte = ["municipio"]
+tipo = "string"
+descricao = "Nome do município onde o equipamento de sensoriamento de tráfego está localizado."
+
+[[coluna]]
+nome = "tipo_pista"
+nome_na_fonte = ["tipo_de_pista"]
+tipo = "string"
+descricao = "Tipo da pista onde o equipamento está instalado (Principal ou Marginal)."
+
+[[coluna]]
+nome = "latitude"
+nome_na_fonte = ["latitude"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "graus"
+descricao = "Latitude do equipamento, em graus decimais (WGS 84)."
+
+[[coluna]]
+nome = "longitude"
+nome_na_fonte = ["longitude"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "graus"
+descricao = "Longitude do equipamento, em graus decimais (WGS 84)."
+
+[[coluna]]
+nome = "data_passagem"
+nome_na_fonte = ["data_da_passagem"]
+tipo = "date"
+formato = ["dmy", "mmaaaa"]
+chave_cruzamento = true
+descricao = "Data da passagem dos veículos. Os arquivos diários trazem o dia (dd/mm/aaaa); os mensais consolidados só o mês e o ano (mm/aaaa), e então a coluna guarda o primeiro dia do mês."
+
+[[coluna]]
+nome = "sentido_passagem"
+nome_na_fonte = ["sentido_da_passagem"]
+tipo = "string"
+descricao = "Sentido da passagem: Crescente, Decrescente ou Crescente/Decrescente (a grafia do último varia entre arquivos)."
+
+[[coluna]]
+nome = "numero_faixa"
+nome_na_fonte = ["faixa_da_passagem"]
+tipo = "int32"
+separador_decimal = "."
+descricao = "Número da faixa de rolamento em que o veículo passou (1, 2, 3 ou 4)."
+
+[[coluna]]
+nome = "faixa_velocidade"
+nome_na_fonte = ["velocidade"]
+tipo = "string"
+descricao = "Faixa de velocidade do veículo, em km/h, como rótulo da fonte (por exemplo 21 - 50 KM/h, > 160 KM/h, <= 20 KM/h). Não é a velocidade medida; em alguns arquivos o rótulo vem truncado (81 - 100 K)."
+
+[[coluna]]
+nome = "tipo_veiculo"
+nome_na_fonte = ["tipo_de_veiculo"]
+tipo = "string"
+descricao = "Tipo de veículo, no vocabulário da concessionária (Moto, Passeio, Comercial, Ônibus, Veículo leve, Veículo pesado, Não classificado e variações); vazio em alguns arquivos."
+
+[[coluna]]
+nome = "quantidade_veiculos"
+nome_na_fonte = ["volume_total"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Total de veículos (volume de passagem) no equipamento, na data, faixa, faixa de velocidade e tipo de veículo, no conjunto dos possíveis infratores."

@@ -1,0 +1,94 @@
+# Contrato de colunas do dataset antt/praca-de-pedagio.
+
+[dataset]
+id = "praca-de-pedagio"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "nome_concessionaria"
+nome_na_fonte = ["concessionaria"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome da concessionária que prestou as informações, como a fonte o publica (varia entre arquivos: com ou sem razão social completa, caixa alta ou baixa)."
+
+[[coluna]]
+nome = "nome_praca_pedagio"
+nome_na_fonte = ["praca_de_pedagio"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome da praça de pedágio, como a concessionária o publica; é o mesmo nome da coluna `nome_praca_pedagio` de volume-trafego-praca-pedagio (a grafia pode variar entre os dois conjuntos)."
+
+[[coluna]]
+nome = "ano_pnv_snv"
+nome_na_fonte = ["ano_do_pnv_snv"]
+tipo = "int32"
+descricao = "Ano que representa as informações no Plano Nacional de Viação e Sistema Nacional de Viação (PNV/SNV): a versão do mapa da malha, não o ano do registro."
+
+[[coluna]]
+nome = "rodovia"
+nome_na_fonte = ["rodovia"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Rodovia responsável pela concessionária, no formato da fonte (por exemplo BR-116; há valores livres, como Acesso para SP-278)."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["uf"]
+tipo = "string"
+descricao = "Sigla da unidade da federação da rodovia."
+
+[[coluna]]
+nome = "quilometro"
+nome_na_fonte = ["km_m"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "km"
+descricao = "Quilômetro da praça na rodovia, com a metragem em fração decimal (40.5 é o quilômetro 40,5)."
+
+[[coluna]]
+nome = "nome_municipio"
+nome_na_fonte = ["municipal", "Município"]
+tipo = "string"
+descricao = "Nome do município onde a praça está localizada. A fonte chama a coluna de `municipal`; o dicionário a chama de Município."
+
+[[coluna]]
+nome = "tipo_pista"
+nome_na_fonte = ["tipo_de_pista"]
+tipo = "string"
+descricao = "Tipo da pista onde a praça está localizada (por exemplo Principal)."
+
+[[coluna]]
+nome = "sentido"
+nome_na_fonte = ["sentido"]
+tipo = "string"
+descricao = "Sentido de cobrança da praça: Crescente, Decrescente ou Crescente/Decrescente."
+
+[[coluna]]
+nome = "situacao"
+nome_na_fonte = ["situacao"]
+tipo = "string"
+descricao = "Situação atual da praça (Ativo; o dicionário prevê também inativo)."
+
+[[coluna]]
+nome = "data_hora_inativacao"
+nome_na_fonte = ["data_da_inativacao"]
+tipo = "timestamp_utc"
+formato = "iso"
+descricao = "Data de registro da inativação da praça, quando inativa. A fonte grava meia-noite no fuso -03:00 (por exemplo 2026-05-07T00:00:00-03:00); o valor é convertido para UTC (03:00 UTC do mesmo dia)."
+
+[[coluna]]
+nome = "latitude"
+nome_na_fonte = ["latitude"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "graus"
+descricao = "Latitude da praça, em graus decimais (WGS 84)."
+
+[[coluna]]
+nome = "longitude"
+nome_na_fonte = ["longitude"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "graus"
+descricao = "Longitude da praça, em graus decimais (WGS 84)."

@@ -1,0 +1,21 @@
+# Contrato de colunas do dataset antt/investimentos.
+
+[dataset]
+id = "investimentos"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "nome_concessionaria"
+nome_na_fonte = ["concessionaria"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome da concessionária que prestou as informações, como a fonte o publica (varia entre arquivos: com ou sem razão social completa, caixa alta ou baixa). Inclui concessões encerradas."
+
+[[coluna]]
+nome = "valor_investimento"
+nome_na_fonte = ["Valor"]
+tipo = "decimal(18,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Total de investimentos realizados no ano pela concessionária (o ano é a partição `ano`). No arquivo vem como número inteiro, sem separador de milhar nem casas decimais."

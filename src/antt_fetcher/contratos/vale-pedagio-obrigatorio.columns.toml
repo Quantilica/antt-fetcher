@@ -1,0 +1,65 @@
+# Contrato de colunas do dataset antt/vale-pedagio-obrigatorio.
+
+[dataset]
+id = "vale-pedagio-obrigatorio"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "ano"
+nome_na_fonte = ["Ano de Emissão"]
+tipo = "int32"
+chave_cruzamento = true
+descricao = "Ano de emissão do Vale-Pedágio Obrigatório. É a partição `ano`: a coluna não fica dentro do Parquet."
+
+[[coluna]]
+nome = "mes"
+nome_na_fonte = ["Mês de Emissão"]
+tipo = "int32"
+chave_cruzamento = true
+descricao = "Mês de emissão do Vale-Pedágio Obrigatório, de 1 a 12 (a fonte não usa zero à esquerda)."
+
+[[coluna]]
+nome = "categoria_transportador"
+nome_na_fonte = ["Categoria do Transportador"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Categoria do transportador: ETC (empresa de transporte rodoviário de cargas), CTC (cooperativa), TAC (transportador autônomo) ou Não Informado."
+
+[[coluna]]
+nome = "modelo_vpo"
+nome_na_fonte = ["Modelo do VPO"]
+tipo = "string"
+descricao = "Modelo do Vale-Pedágio Obrigatório (por exemplo Tag)."
+
+[[coluna]]
+nome = "quantidade_transportadores"
+nome_na_fonte = ["Nº de Transportadores"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "transportadores"
+descricao = "Número de transportadores no mês e na categoria."
+
+[[coluna]]
+nome = "quantidade_veiculos"
+nome_na_fonte = ["Nº de Veículos"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Número de veículos no mês e na categoria."
+
+[[coluna]]
+nome = "quantidade_vpos"
+nome_na_fonte = ["Nº de VPOs"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "VPOs"
+descricao = "Número de Vales-Pedágio Obrigatórios emitidos no mês e na categoria."
+
+[[coluna]]
+nome = "valor_vpos"
+nome_na_fonte = ["Valor dos VPOs"]
+tipo = "decimal(18,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor dos Vales-Pedágio Obrigatórios emitidos no mês e na categoria. A fonte não informa a moeda; são reais. Ponto decimal, com uma ou duas casas."

@@ -1,0 +1,63 @@
+# Contrato de colunas do dataset antt/ciot.
+
+[dataset]
+id = "ciot"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "nome_municipio_origem"
+nome_na_fonte = ["municipio_origem"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome do município de origem da carga."
+
+[[coluna]]
+nome = "sigla_uf_origem"
+nome_na_fonte = ["uf_origem"]
+tipo = "string"
+descricao = "Sigla da unidade da federação do município de origem."
+
+[[coluna]]
+nome = "nome_municipio_destino"
+nome_na_fonte = ["municipio_destino"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome do município de destino da carga."
+
+[[coluna]]
+nome = "sigla_uf_destino"
+nome_na_fonte = ["uf_destino"]
+tipo = "string"
+descricao = "Sigla da unidade da federação do município de destino."
+
+[[coluna]]
+nome = "codigo_ncm_carga"
+nome_na_fonte = ["ncm_carga"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Quatro primeiros dígitos da Nomenclatura Comum do Mercosul (NCM) da carga, com ponto depois do capítulo (por exemplo 72.04); como a fonte grava."
+
+[[coluna]]
+nome = "quantidade_ciots"
+nome_na_fonte = ["quantidade_ciots"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "CIOTs"
+descricao = "Quantidade de CIOTs (Código Identificador da Operação de Transporte) emitidos no período, por origem, destino e carga."
+
+[[coluna]]
+nome = "quantidade_transportadores"
+nome_na_fonte = ["quantidade_trc"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "transportadores"
+descricao = "Quantidade de transportadores (TRC) distintos contratados no período, por origem, destino e carga."
+
+[[coluna]]
+nome = "quantidade_contratantes"
+nome_na_fonte = ["quantidade_contratantes"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "contratantes"
+descricao = "Quantidade de contratantes distintos no período, por origem, destino e carga."

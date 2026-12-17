@@ -323,13 +323,13 @@ def test_zip_de_varios_membros_declara_a_uniao_e_completa_apos_falha(
 
     pacote = raw / "rodovias" / "pacote@20261101.zip"
     # A declaracao dos Parquets ja gravados e a uniao das saidas dos dois membros.
-    saidas = _writer(lake, ds[0]).origin_outputs(pacote)
+    saidas = _writer(lake, ds[0]).origin_outputs(pacote, contract_version=2)
     assert saidas is not None and len(saidas) == 4  # 2 membros x 2 anos
-    assert not _writer(lake, ds[0]).origin_complete(pacote)
+    assert not _writer(lake, ds[0]).origin_complete(pacote, contract_version=2)
 
     r2 = converter.convert(raw, lake, datasets=ds)
     assert r2.errors == []
-    assert _writer(lake, ds[0]).origin_complete(pacote)
+    assert _writer(lake, ds[0]).origin_complete(pacote, contract_version=2)
     leituras.clear()
     r3 = converter.convert(raw, lake, datasets=ds)
     assert (r3.converted, r3.errors) == (0, [])

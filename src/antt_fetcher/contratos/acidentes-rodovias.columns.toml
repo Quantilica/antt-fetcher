@@ -1,0 +1,183 @@
+# Contrato de colunas do dataset antt/acidentes-rodovias.
+
+[dataset]
+id = "acidentes-rodovias"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "data_ocorrencia"
+nome_na_fonte = ["data", "data_do_acidente", "data_acidente", "data_da_ocorrencia"]
+tipo = "date"
+formato = "dmy"
+chave_cruzamento = true
+descricao = "Data da ocorrência (dia do calendário). A fonte grava dd/mm/aaaa (o dicionário diz DD/MM/AA); o cabeçalho é `data` nos arquivos atuais e o conversor também aceita data_do_acidente, data_acidente e data_da_ocorrencia, nomes que algumas concessionárias já usaram."
+
+[[coluna]]
+nome = "hora_ocorrencia"
+nome_na_fonte = ["horario"]
+tipo = "string"
+descricao = "Horário de registro da ocorrência, como a fonte grava (hh:mm:ss, no horário local da concessionária). Fica texto porque o contrato não tem tipo de hora do dia; a data está em `data_ocorrencia`."
+
+[[coluna]]
+nome = "numero_ocorrencia"
+nome_na_fonte = ["n_da_ocorrencia"]
+tipo = "string"
+descricao = "Número de controle da ocorrência na concessionária, como a fonte grava. Fica texto: tem zeros à esquerda (0015), sufixo decimal (12.0) e marcas (3198*) em alguns arquivos."
+
+[[coluna]]
+nome = "tipo_ocorrencia"
+nome_na_fonte = ["tipo_de_ocorrencia"]
+tipo = "string"
+descricao = "Classificação da ocorrência: se houve ou não vítima. Cada concessionária usa o seu vocabulário (com vítima, sem vítima, códigos como AC03 - Acidente...)."
+
+[[coluna]]
+nome = "quilometro"
+nome_na_fonte = ["km"]
+tipo = "string"
+unidade = "km"
+descricao = "Marco quilométrico do fato, como a fonte grava. Fica texto: a maior parte é km com vírgula decimal (334,5), mas parte dos arquivos usa estaca em quilômetro mais metros (0+000, 98+200) e alguns trazem prefixo de letra (a101,21), formatos que o contrato não converte sem perder o valor."
+
+[[coluna]]
+nome = "trecho"
+nome_na_fonte = ["trecho"]
+tipo = "string"
+descricao = "Rodovia e estado do trecho, no formato da fonte (por exemplo BR-116/SP, 317/PR; há valores livres, como Contorno)."
+
+[[coluna]]
+nome = "sentido"
+nome_na_fonte = ["sentido"]
+tipo = "string"
+descricao = "Sentido da pista (Norte, Sul, Crescente, Decrescente, Todos e outros valores livres, conforme a concessionária)."
+
+[[coluna]]
+nome = "tipo_acidente"
+nome_na_fonte = ["tipo_de_acidente"]
+tipo = "string"
+descricao = "Classificação do tipo de acidente. Vocabulário livre, sem lista padronizada (centenas de valores distintos entre as concessionárias)."
+
+[[coluna]]
+nome = "quantidade_automoveis"
+nome_na_fonte = ["automovel"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de automóveis envolvidos na ocorrência."
+
+[[coluna]]
+nome = "quantidade_bicicletas"
+nome_na_fonte = ["bicicleta"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de bicicletas envolvidas na ocorrência."
+
+[[coluna]]
+nome = "quantidade_caminhoes"
+nome_na_fonte = ["caminhao"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de caminhões envolvidos na ocorrência (21 linhas da fonte trazem valor negativo, mantido como veio)."
+
+[[coluna]]
+nome = "quantidade_motos"
+nome_na_fonte = ["moto"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de motocicletas envolvidas na ocorrência."
+
+[[coluna]]
+nome = "quantidade_onibus"
+nome_na_fonte = ["onibus"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de ônibus envolvidos na ocorrência."
+
+[[coluna]]
+nome = "quantidade_outros_veiculos"
+nome_na_fonte = ["outros"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de outros veículos envolvidos na ocorrência."
+
+[[coluna]]
+nome = "quantidade_veiculos_tracao_animal"
+nome_na_fonte = ["tracao_animal"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de veículos de tração animal envolvidos na ocorrência."
+
+[[coluna]]
+nome = "quantidade_veiculos_cargas_especiais"
+nome_na_fonte = ["transporte_de_cargas_especiais"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de veículos de transporte de cargas especiais envolvidos na ocorrência."
+
+[[coluna]]
+nome = "quantidade_tratores_maquinas"
+nome_na_fonte = ["trator_maquinas"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de tratores e máquinas envolvidos na ocorrência."
+
+[[coluna]]
+nome = "quantidade_utilitarios"
+nome_na_fonte = ["utilitarios"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "veículos"
+descricao = "Quantidade de utilitários envolvidos na ocorrência."
+
+[[coluna]]
+nome = "quantidade_ilesos"
+nome_na_fonte = ["ilesos"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "pessoas"
+descricao = "Número de pessoas ilesas (sem lesão ou ferimentos)."
+
+[[coluna]]
+nome = "quantidade_levemente_feridos"
+nome_na_fonte = ["levemente_feridos"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "pessoas"
+descricao = "Número de pessoas com lesão ou ferimentos leves."
+
+[[coluna]]
+nome = "quantidade_moderadamente_feridos"
+nome_na_fonte = ["moderadamente_feridos"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "pessoas"
+descricao = "Número de pessoas com lesão ou ferimentos moderados."
+
+[[coluna]]
+nome = "quantidade_gravemente_feridos"
+nome_na_fonte = ["gravemente_feridos"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "pessoas"
+descricao = "Número de pessoas com lesão ou ferimentos graves."
+
+[[coluna]]
+nome = "quantidade_mortos"
+nome_na_fonte = ["mortos"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "pessoas"
+descricao = "Número de óbitos da ocorrência."
+
+[[coluna]]
+nome = "tipo_pista"
+nome_na_fonte = ["tipo_de_pista"]
+tipo = "string"
+descricao = "Tipo da pista (Principal ou Marginal). Não consta do dicionário da ANTT e falta nos arquivos mais antigos de algumas concessionárias; nesses fica nulo."

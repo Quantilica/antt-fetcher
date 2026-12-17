@@ -15,7 +15,8 @@ from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from datetime import date
-from functools import lru_cache
+from functools import cache, lru_cache
+from importlib import resources
 from pathlib import Path
 from typing import IO, cast
 from urllib.parse import urlsplit
@@ -28,8 +29,10 @@ try:
         output_id,
         sha256_file,
     )
+    from quantilica.analytics.schema import DataContract
     from quantilica.core.exceptions import StorageError
     from quantilica.core.lake import (
+        SCHEMA_VERSION,
         DatasetDescriptor,
         Planned,
         composite_file_key,
@@ -45,6 +48,7 @@ except ImportError as exc:
         "--index https://index.quantilica.com/simple/"
     ) from exc
 
+from antt_fetcher import __version__  # noqa: E402
 from antt_fetcher.catalog import CATALOG  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -64,6 +68,46 @@ DATASETS = [
     "volume-radar",
     "volume-sat",
 ]
+
+
+CONTRACTS_PACKAGE = "antt_fetcher"
+CONTRACTS_DIR = "contratos"
+CONTRACT_SUFFIX = ".columns.toml"
+CONVERTER_TAG = f"antt-fetcher {__version__}"
+
+
+@cache
+def contrato(dataset_id: str) -> DataContract:
+    """Contrato de colunas empacotado de ``dataset_id`` (em cache).
+
+    O contrato é ``contratos/<dataset_id>.columns.toml`` dentro do pacote, lido por
+    :mod:`importlib.resources` para valer também a partir de uma wheel.
+
+    Raises:
+        FileNotFoundError: O dataset não tem contrato empacotado.
+        ContratoInvalido: O contrato quebra as regras de um contrato tipado.
+    """
+    resource = (
+        resources.files(CONTRACTS_PACKAGE)
+        / CONTRACTS_DIR
+        / f"{dataset_id}{CONTRACT_SUFFIX}"
+    )
+    if not resource.is_file():
+        raise FileNotFoundError(
+            f"sem contrato de colunas empacotado para {dataset_id!r}"
+        )
+    return DataContract.from_toml(resource.read_text(encoding="utf-8"))
+
+
+def _one_line(exc: BaseException, limit: int = 900) -> str:
+    """A mensagem de erro em uma linha, para a falha de cast manter coluna e exemplos.
+
+    O motor lista as colunas nas linhas depois da primeira; ficar só com a primeira
+    esconderia qual coluna quebrou.
+    """
+    parts = [line.strip() for line in str(exc).splitlines() if line.strip()]
+    text = " ".join(parts) if parts else repr(exc)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _norm_col(col_name: str) -> str:
@@ -1241,12 +1285,14 @@ def _chaves_do_bruto(chaves: Iterable[str | None], base: str) -> bool:
     )
 
 
-def _saidas_em_dia(writer: LakeWriter, raw_file: Path) -> list[str] | None:
+def _saidas_em_dia(writer: LakeWriter, raw_file: Path, ds_id: str) -> list[str] | None:
     """Saidas declaradas do bruto quando ele esta COMPLETO no lake (todas as saidas
-    que declarou existem, mesmo sha256), senao ``None``. So rodapes e sidecar."""
-    if not writer.origin_complete(raw_file):
+    que declarou existem, mesmo sha256, mesma versao do contrato de colunas),
+    senao ``None``. So rodapes e sidecar."""
+    version = contrato(ds_id).version
+    if not writer.origin_complete(raw_file, contract_version=version):
         return None
-    return writer.origin_outputs(raw_file) or None
+    return writer.origin_outputs(raw_file, contract_version=version) or None
 
 
 class AnttLakeConverter:
@@ -1375,6 +1421,7 @@ class AnttLakeConverter:
                 alias=ds,
                 partition_keys=["ano"],
                 partition_types=partition_types_for(["ano"]),
+                schema_version=SCHEMA_VERSION,
             )
             writers[ds] = LakeWriter(
                 lake_path / self.source_id / ds, descriptor, force=force
@@ -1436,7 +1483,7 @@ class AnttLakeConverter:
             # faltando e o bruto e reaberto.
             pendentes: dict[str, LakeWriter] = {}
             for ds, w in candidatos.items():
-                if not force and (saidas := _saidas_em_dia(w, raw_file)):
+                if not force and (saidas := _saidas_em_dia(w, raw_file, ds)):
                     if _chaves_do_bruto(_chaves_das_saidas(saidas), base):
                         res.skipped += len(saidas)
                         continue
@@ -1511,9 +1558,9 @@ class AnttLakeConverter:
                 _purge_json_parquets(dataset_dir, base, None, others)
                 return
         except Exception as exc:
-            res.errors.append(f"Erro ao ler {raw_file.name}: {exc}")
+            res.errors.append(f"Erro ao ler {raw_file.name}: {_one_line(exc)}")
             return
-        if not force and (saidas := _saidas_em_dia(writer, raw_file)):
+        if not force and (saidas := _saidas_em_dia(writer, raw_file, ds_id)):
             if _chaves_das_saidas(saidas) == {key}:
                 res.skipped += len(saidas)
                 return
@@ -1573,7 +1620,8 @@ class AnttLakeConverter:
                 except Exception as exc:
                     limpo = False
                     res.errors.append(
-                        f"Erro ao converter {label} em {raw_file.name}: {exc}"
+                        f"Erro ao converter {label} em {raw_file.name}: "
+                        f"{_one_line(exc)}"
                     )
                     continue
                 escrever.append(name)
@@ -1595,13 +1643,21 @@ class AnttLakeConverter:
                         if len(membros) == 1:
                             declaradas = [output_id({"ano": y}, key) for y in anos]
                         self._escrever_anos(
-                            writer, raw_file, key, lf, anos, label, declaradas, res
+                            writer,
+                            ds_id,
+                            raw_file,
+                            key,
+                            lf,
+                            anos,
+                            label,
+                            declaradas,
+                            res,
                         )
                 if after_write is not None:
                     after_write()
             except Exception as exc:
                 res.errors.append(
-                    f"Erro ao converter {label} em {raw_file.name}: {exc}"
+                    f"Erro ao converter {label} em {raw_file.name}: {_one_line(exc)}"
                 )
 
     @staticmethod
@@ -1676,6 +1732,7 @@ class AnttLakeConverter:
     @staticmethod
     def _escrever_anos(
         writer: LakeWriter,
+        ds_id: str,
         raw_file: Path,
         key: str,
         lf: pl.LazyFrame,
@@ -1684,7 +1741,13 @@ class AnttLakeConverter:
         declaradas: list[str] | None,
         res: ConvertResult,
     ) -> None:
-        """Escreve um membro, uma particao ``ano`` por vez (lazy, streaming)."""
+        """Escreve um membro, uma particao ``ano`` por vez (lazy, streaming).
+
+        O quadro sai tipado pelo contrato do conjunto (``contrato(ds_id)``). A coluna
+        ``ano`` que ``_planejar`` calcula serve so para separar as particoes: ela
+        sai do quadro antes da escrita, porque o ano vai no diretorio ``ano=``.
+        """
+        contract = contrato(ds_id)
         for year in anos:
             part = lf.filter(
                 pl.col("ano").is_null() if year is None else pl.col("ano") == year
@@ -1698,10 +1761,12 @@ class AnttLakeConverter:
                     n,
                 )
             written = writer.write_polars(
-                part,
+                part.drop("ano"),
                 src=raw_file,
                 partitions={"ano": year},
                 file_key_name=key,
+                contract=contract,
+                converter=CONVERTER_TAG,
                 origin_outputs=declaradas,
             )
             if written.status == "skipped":

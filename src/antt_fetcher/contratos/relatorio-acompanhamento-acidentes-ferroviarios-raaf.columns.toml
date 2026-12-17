@@ -1,0 +1,196 @@
+# Contrato de colunas do dataset antt/relatorio-acompanhamento-acidentes-ferroviarios-raaf.
+
+[dataset]
+id = "relatorio-acompanhamento-acidentes-ferroviarios-raaf"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "acidente_grave"
+nome_na_fonte = ["Gravidade"]
+tipo = "bool"
+verdadeiro = ["Sim"]
+falso = ["Não"]
+descricao = "Indicador de gravidade do acidente: a fonte rotula a coluna de Gravidade e a preenche com Sim ou Não, sem definir o critério; lido como acidente grave (verdadeiro) ou não (falso)."
+
+[[coluna]]
+nome = "sigla_concessionaria"
+nome_na_fonte = ["Concessionaria"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Sigla (abreviação) da concessionária responsável pela operação da ferrovia (FCA, FTL, EFC, RMS e outras). No índice de acidentes, a concessionária do índice."
+
+[[coluna]]
+nome = "data_ocorrencia"
+nome_na_fonte = ["Data_Ocorrencia"]
+tipo = "date"
+formato = "dmy"
+chave_cruzamento = true
+descricao = "Data em que o acidente ferroviário ocorreu."
+
+[[coluna]]
+nome = "hora_ocorrencia"
+nome_na_fonte = ["Hora_Ocorrencia"]
+tipo = "string"
+descricao = "Horário em que o acidente ferroviário ocorreu, como a fonte grava (hh:mm). Fica texto porque o contrato não tem tipo de hora do dia; a data está em `data_ocorrencia`."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["UF"]
+tipo = "string"
+descricao = "Sigla da unidade da federação em que o acidente ocorreu."
+
+[[coluna]]
+nome = "nome_municipio"
+nome_na_fonte = ["Municipio"]
+tipo = "string"
+descricao = "Nome do município do acidente (o dicionário o descreve como a região geográfica do acidente); a fonte grava sem acento em muitos casos."
+
+[[coluna]]
+nome = "nome_linha"
+nome_na_fonte = ["Linha"]
+tipo = "string"
+descricao = "Nome da linha da ferrovia em que o acidente ocorreu (por exemplo Araraquara - Ponte)."
+
+[[coluna]]
+nome = "quilometro_inicial"
+nome_na_fonte = ["Quilômetro_Inicial"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "km"
+descricao = "Quilômetro em que o acidente começou na linha, a partir do ponto de referência da concessionária."
+
+[[coluna]]
+nome = "quilometro_final"
+nome_na_fonte = ["Quilômetro_Final"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "km"
+descricao = "Quilômetro em que o acidente terminou na linha. Só existe nos arquivos de acidentes de dezembro de 2020 em diante; nos demais fica nulo."
+
+[[coluna]]
+nome = "nome_estacao_anterior"
+nome_na_fonte = ["Estação_Anterior"]
+tipo = "string"
+descricao = "Nome da estação ferroviária antes do local do acidente."
+
+[[coluna]]
+nome = "nome_estacao_posterior"
+nome_na_fonte = ["Estação_Posterior"]
+tipo = "string"
+descricao = "Nome da estação para a qual os trens se dirigiam a partir do ponto do acidente; vazio em parte das linhas."
+
+[[coluna]]
+nome = "perimetro_urbano"
+nome_na_fonte = ["Perímetro_Urbano"]
+tipo = "string"
+descricao = "Texto livre sobre o perímetro urbano do acidente (nome da cidade, do trecho ou da estação, por exemplo Trecho Corrido (Arapongas)). O dicionário a descreve como indicador de área urbana, mas os arquivos trazem o local."
+
+[[coluna]]
+nome = "causa_direta"
+nome_na_fonte = ["Causa_direta"]
+tipo = "string"
+descricao = "Razão primária que levou ao acidente (Falha Humana, Via Permanente, Atos de vandalismo e outras)."
+
+[[coluna]]
+nome = "causa_contributiva"
+nome_na_fonte = ["Causa_contibutiva"]
+tipo = "string"
+descricao = "Detalhes adicionais sobre a causa do acidente, com uma ou mais causas separadas por vírgula. A fonte grafa o cabeçalho como contibutiva. Só existe nos arquivos de acidentes de dezembro de 2020 em diante."
+
+[[coluna]]
+nome = "natureza"
+nome_na_fonte = ["Natureza"]
+tipo = "string"
+descricao = "Classificação da natureza do acidente (Abalroamento, Atropelamento, Incêndio e outras)."
+
+[[coluna]]
+nome = "interrupcao"
+nome_na_fonte = ["Interrupção"]
+tipo = "float64"
+separador_decimal = "."
+descricao = "Valor numérico da interrupção do tráfego causada pelo acidente (o dicionário trata a coluna como numérica; o valor 0.0 é sem interrupção). A fonte não informa a unidade."
+
+[[coluna]]
+nome = "quantidade_trens"
+nome_na_fonte = ["N_Trem"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "trens"
+descricao = "Quantidade de trens envolvidos diretamente no acidente. Só existe nos arquivos de acidentes de dezembro de 2020 em diante."
+
+[[coluna]]
+nome = "prefixo_trem"
+nome_na_fonte = ["Prefixo"]
+tipo = "string"
+descricao = "Prefixo (código) da composição ou do comboio envolvido, como a concessionária o grafa."
+
+[[coluna]]
+nome = "double_stack"
+nome_na_fonte = ["Double_Stack"]
+tipo = "string"
+descricao = "Se os vagões eram do tipo Double Stack (Sim ou Não; quatro linhas trazem Não Não, mantidas como vieram). Só existe nos arquivos de acidentes de dezembro de 2020 em diante."
+
+[[coluna]]
+nome = "servico_transporte"
+nome_na_fonte = ["Serviço_Transporte"]
+tipo = "string"
+descricao = "Tipo de serviço ferroviário (Cargas, Passageiros, Auto de Linha, Máquina de Serviço e outros)."
+
+[[coluna]]
+nome = "quantidade_feridos"
+nome_na_fonte = ["N_feridos"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "pessoas"
+descricao = "Número de pessoas que sofreram ferimentos no acidente."
+
+[[coluna]]
+nome = "quantidade_obitos"
+nome_na_fonte = ["N_obitos"]
+tipo = "int32"
+separador_decimal = "."
+unidade = "pessoas"
+descricao = "Número de vítimas fatais do acidente."
+
+[[coluna]]
+nome = "mercadoria"
+nome_na_fonte = ["Mercadoria"]
+tipo = "string"
+descricao = "Tipo de carga ou mercadoria transportada no momento do acidente, em texto livre."
+
+[[coluna]]
+nome = "equipagem"
+nome_na_fonte = ["Equipagem"]
+tipo = "string"
+descricao = "Equipagem do trem: o dicionário diz que é o nome do maquinista ou condutor, e os arquivos trazem nomes de pessoas (em parte das linhas) ou vazio."
+
+[[coluna]]
+nome = "sigla_outra_ferrovia"
+nome_na_fonte = ["Outra_Ferrovia"]
+tipo = "string"
+descricao = "Sigla da concessionária da outra ferrovia, quando a linha é compartilhada (direito de passagem ou tráfego mútuo)."
+
+[[coluna]]
+nome = "ocorreu_em_passagem_em_nivel"
+nome_na_fonte = ["PN"]
+tipo = "bool"
+verdadeiro = ["Sim"]
+falso = ["Não"]
+descricao = "Se o acidente ocorreu em passagem em nível (PN): Sim ou Não."
+
+[[coluna]]
+nome = "valor_prejuizo_financeiro"
+nome_na_fonte = ["Prejuízo_Financeiro"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Estimativa do dano financeiro do acidente (infraestrutura, limpeza, perda de mercadoria, despesas médicas e outros), com vírgula decimal. A fonte não informa a moeda; são reais. Só existe nos arquivos de acidentes de dezembro de 2020 em diante."
+
+[[coluna]]
+nome = "indice_acidentes_por_milhao_trem_km"
+nome_na_fonte = ["indice_de_acidentes_por_milhao_de_trem_km"]
+tipo = "float64"
+separador_decimal = ","
+unidade = "acidentes por milhão de trem-km"
+descricao = "Índice de acidentes por milhão de trem-km da concessionária no ano (o ano é a partição `ano`). Só existe nos arquivos do índice de acidentes, que têm três colunas: concessionária, ano e índice."
