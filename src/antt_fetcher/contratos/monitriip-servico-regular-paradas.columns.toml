@@ -35,29 +35,33 @@ descricao = "Código do motivo da parada, de 0 a 10. O dicionário da fonte não
 nome = "latitude"
 nome_na_fonte = ["latitude"]
 tipo = "float64"
+separador_decimal = "ambos"
 unidade = "graus"
-descricao = "Latitude do ponto da parada, em graus decimais (WGS 84), com até 20 casas decimais. A fonte mistura ponto e vírgula como separador decimal entre arquivos; os dois são lidos."
+descricao = "Latitude do ponto da parada, em graus decimais (WGS 84), com até 20 casas decimais. A fonte mistura ponto e vírgula como separador decimal entre arquivos, sem separador de milhar; o contrato lê os dois."
 
 [[coluna]]
 nome = "longitude"
 nome_na_fonte = ["longitude"]
 tipo = "float64"
+separador_decimal = "ambos"
 unidade = "graus"
-descricao = "Longitude do ponto da parada, em graus decimais (WGS 84), com até 20 casas decimais. A fonte mistura ponto e vírgula como separador decimal entre arquivos; os dois são lidos."
+descricao = "Longitude do ponto da parada, em graus decimais (WGS 84), com até 20 casas decimais. A fonte mistura ponto e vírgula como separador decimal entre arquivos, sem separador de milhar; o contrato lê os dois."
 
 [[coluna]]
 nome = "pdop"
 nome_na_fonte = ["pdop"]
 tipo = "float64"
+separador_decimal = "ambos"
 unidade = "adimensional"
-descricao = "PDOP (Position Dilution of Precision) do receptor de posicionamento no momento da parada: quanto menor, mais precisa a posição. A fonte mistura ponto e vírgula como separador decimal entre arquivos; os dois são lidos."
+descricao = "PDOP (Position Dilution of Precision) do receptor de posicionamento no momento da parada: quanto menor, mais precisa a posição. A fonte mistura ponto e vírgula como separador decimal entre arquivos, sem separador de milhar; o contrato lê os dois."
 
 [[coluna]]
-nome = "momento_parada"
+nome = "data_hora_parada"
 nome_na_fonte = ["data_parada"]
-tipo = "string"
+tipo = "timestamp"
+formato = "dmy_hms_hifen"
 chave_cruzamento = true
-descricao = "Data e hora da parada, no horário local da fonte (Brasília, UTC-3), como a fonte grava: dd-mm-aaaa hh:mm:ss (por exemplo 10-12-2020 20:35:44). Fica texto porque o motor de tipos ainda não lê instante com hífen entre dia, mês e ano; o ano da partição `ano` sai desta coluna."
+descricao = "Data e hora da parada, no horário local da fonte (Brasília, UTC-3), sem conversão. A fonte grava dd-mm-aaaa hh:mm:ss (por exemplo 10-12-2020 20:35:44); o ano da partição `ano` sai desta coluna."
 
 [[coluna]]
 nome = "numero_imei"
@@ -88,8 +92,9 @@ descricao = "Data programada da viagem. A fonte grafa o cabeçalho como progamad
 [[coluna]]
 nome = "hora_viagem_programada"
 nome_na_fonte = ["hora_viagem_progamada", "hora_viagem_programada"]
-tipo = "string"
-descricao = "Hora programada da viagem, como a fonte grava (hh:mm:ss, com ou sem fração de segundo zerada). A fonte grafa o cabeçalho como progamada. Fica texto porque o contrato não tem tipo de hora do dia; a data está em `data_viagem_programada`."
+tipo = "time"
+formato = "hms"
+descricao = "Hora programada da viagem, em hh:mm:ss (a fonte às vezes acrescenta uma fração de segundo zerada, 20:30:00.0000000). A fonte grafa o cabeçalho como progamada. A data programada está em `data_viagem_programada`."
 
 [[coluna]]
 nome = "sentido_linha_volta"

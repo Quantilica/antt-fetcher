@@ -31,8 +31,9 @@ descricao = "Data em que o acidente ferroviário ocorreu."
 [[coluna]]
 nome = "hora_ocorrencia"
 nome_na_fonte = ["Hora_Ocorrencia"]
-tipo = "string"
-descricao = "Horário em que o acidente ferroviário ocorreu, como a fonte grava (hh:mm). Fica texto porque o contrato não tem tipo de hora do dia; a data está em `data_ocorrencia`."
+tipo = "time"
+formato = "hm"
+descricao = "Horário em que o acidente ferroviário ocorreu, em hh:mm. A data está em `data_ocorrencia`."
 
 [[coluna]]
 nome = "sigla_uf"

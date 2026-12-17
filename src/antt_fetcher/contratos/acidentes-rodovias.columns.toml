@@ -16,8 +16,9 @@ descricao = "Data da ocorrência (dia do calendário). A fonte grava dd/mm/aaaa 
 [[coluna]]
 nome = "hora_ocorrencia"
 nome_na_fonte = ["horario"]
-tipo = "string"
-descricao = "Horário de registro da ocorrência, como a fonte grava (hh:mm:ss, no horário local da concessionária). Fica texto porque o contrato não tem tipo de hora do dia; a data está em `data_ocorrencia`."
+tipo = "time"
+formato = "hms"
+descricao = "Horário de registro da ocorrência, em hh:mm:ss, no horário local da concessionária. A data está em `data_ocorrencia`."
 
 [[coluna]]
 nome = "numero_ocorrencia"

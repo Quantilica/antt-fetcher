@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from importlib import resources
 from pathlib import Path
@@ -28,6 +28,8 @@ from antt_fetcher.lake import SOURCE_ID, contrato, converter  # noqa: E402
 DATE = "date32[day]"
 DEC2 = "decimal128(18, 2)"
 TS_UTC = "timestamp[us, tz=UTC]"
+TS = "timestamp[us]"
+TIME = "time64[us]"
 
 # Colunas do contrato que são a partição ``ano``: não ficam dentro do Parquet.
 PARTICAO = {"ano"}
@@ -152,7 +154,7 @@ CASES = (
         ),
         schema={
             "data_ocorrencia": DATE,
-            "hora_ocorrencia": "string",
+            "hora_ocorrencia": TIME,
             "numero_ocorrencia": "string",
             "tipo_ocorrencia": "string",
             "quilometro": "string",
@@ -178,7 +180,7 @@ CASES = (
         },
         first_row={
             "data_ocorrencia": date(2024, 5, 12),
-            "hora_ocorrencia": "18:40:05",
+            "hora_ocorrencia": time(18, 40, 5),
             "numero_ocorrencia": "0015",
             "quilometro": "334,5",
             "quantidade_automoveis": 2,
@@ -255,19 +257,19 @@ CASES = (
             "latitude": "double",
             "longitude": "double",
             "pdop": "double",
-            "momento_parada": "string",
+            "data_hora_parada": TS,
             "numero_imei": "string",
             "numero_linha": "string",
             "tipo_viagem": "string",
             "data_viagem_programada": DATE,
-            "hora_viagem_programada": "string",
+            "hora_viagem_programada": TIME,
             "sentido_linha_volta": "bool",
         },
         first_row={
             "cnpj": "23542573000142",
             "latitude": -19.9176216125488,
             "pdop": 0.0,
-            "momento_parada": "10-12-2020 20:35:44",
+            "data_hora_parada": datetime(2020, 12, 10, 20, 35, 44),
             "numero_linha": "06024741",
             "data_viagem_programada": date(2020, 12, 10),
             "sentido_linha_volta": True,
@@ -297,7 +299,7 @@ CASES = (
             "acidente_grave": "bool",
             "sigla_concessionaria": "string",
             "data_ocorrencia": DATE,
-            "hora_ocorrencia": "string",
+            "hora_ocorrencia": TIME,
             "sigla_uf": "string",
             "nome_municipio": "string",
             "nome_linha": "string",
@@ -595,7 +597,8 @@ def test_contract_survives_a_toml_round_trip(dataset_id: str) -> None:
 @pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
 def test_numeric_columns_declare_the_decimal_separator(case: Case) -> None:
     """Sem ``separador_decimal`` o modo automático trata 1,000 e 1.234 como
-    ambíguos; só a coluna cuja fonte mistura os dois separadores fica sem ele."""
+    ambíguos; a coluna cuja fonte mistura ponto e vírgula (sem milhar) declara
+    ``"ambos"``."""
     mistos = {
         ("monitriip-servico-regular-paradas", n)
         for n in ("latitude", "longitude", "pdop")
@@ -605,7 +608,7 @@ def test_numeric_columns_declare_the_decimal_separator(case: Case) -> None:
             "decimal"
         ):
             if (case.dataset_id, f.name) in mistos:
-                assert not f.separador_decimal
+                assert f.separador_decimal == "ambos"
             else:
                 assert f.separador_decimal in (",", "."), f"{case.dataset_id}.{f.name}"
 
@@ -773,7 +776,9 @@ def test_monitriip_reads_both_decimal_separators(tmp_path: Path) -> None:
     assert rows[1]["pdop"] == 1.2
     assert rows[1]["numero_imei"] == "b56e2edd284925cf"  # hexadecimal, texto
     assert rows[1]["sentido_linha_volta"] is False
-    assert rows[1]["hora_viagem_programada"] == "08:00:00"
+    assert rows[1]["hora_viagem_programada"] == time(8, 0)
+    assert rows[0]["hora_viagem_programada"] == time(20, 30)  # fração zerada
+    assert rows[1]["data_hora_parada"] == datetime(2020, 12, 11, 8, 0, 0)
 
 
 def test_raaf_index_table_has_only_three_columns(tmp_path: Path) -> None:
