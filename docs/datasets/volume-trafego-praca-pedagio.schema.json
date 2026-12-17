@@ -1,71 +1,83 @@
 {
   "fonte": "antt",
   "dataset": "volume-trafego-praca-pedagio",
-  "gerado_em": "2026-11-10T14:54:55+00:00",
+  "gerado_em": "2026-12-17T12:58:28+00:00",
   "particoes": [
     "ano"
   ],
   "colunas": [
     {
-      "nome": "concessionaria",
+      "nome": "nome_concessionaria",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "mes_ano",
+      "nome": "data_trafego",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     },
     {
       "nome": "sentido",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "praca",
+      "nome": "nome_praca_pedagio",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     },
     {
       "nome": "tipo_cobranca",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "categoria",
+      "nome": "categoria_veiculo",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "tipo_de_veiculo",
+      "nome": "tipo_veiculo",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "volume_total",
+      "nome": "quantidade_veiculos",
       "tipos": [
-        "large_string"
-      ]
+        "decimal128(18, 2)"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     },
     {
       "nome": "granularidade",
       "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "categoria_eixo",
-      "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
     }
   ],
-  "arquivos": 6
+  "arquivos": 19
 }

@@ -1,88 +1,114 @@
 {
   "fonte": "antt",
   "dataset": "praca-de-pedagio",
-  "gerado_em": "2026-11-10T14:17:38+00:00",
+  "gerado_em": "2026-12-17T12:57:56+00:00",
   "particoes": [
     "ano"
   ],
   "colunas": [
     {
-      "nome": "concessionaria",
+      "nome": "nome_concessionaria",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "praca_de_pedagio",
+      "nome": "nome_praca_pedagio",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "ano_do_pnv_snv",
+      "nome": "ano_pnv_snv",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
       "nome": "rodovia",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "uf",
+      "nome": "sigla_uf",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "km_m",
+      "nome": "quilometro",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "municipal",
+      "nome": "nome_municipio",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "tipo_de_pista",
+      "nome": "tipo_pista",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
       "nome": "sentido",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
       "nome": "situacao",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "data_da_inativacao",
+      "nome": "data_hora_inativacao",
       "tipos": [
-        "large_string"
-      ]
+        "timestamp[us, tz=UTC]"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
       "nome": "latitude",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     },
     {
       "nome": "longitude",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2026",
+      "periodo_fim": "2026"
     }
   ],
   "arquivos": 1

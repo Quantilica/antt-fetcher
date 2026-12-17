@@ -11,6 +11,7 @@ nome_na_fonte = ["Ano de Emissão"]
 tipo = "int32"
 separador_decimal = "."
 chave_cruzamento = true
+unidade = "ano"
 descricao = "Ano de emissão do Vale-Pedágio Obrigatório. É a partição `ano`: a coluna não fica dentro do Parquet."
 
 [[coluna]]
@@ -19,6 +20,7 @@ nome_na_fonte = ["Mês de Emissão"]
 tipo = "int32"
 separador_decimal = "."
 chave_cruzamento = true
+unidade = "mês"
 descricao = "Mês de emissão do Vale-Pedágio Obrigatório, de 1 a 12 (a fonte não usa zero à esquerda)."
 
 [[coluna]]
@@ -63,5 +65,5 @@ nome = "valor_vpos"
 nome_na_fonte = ["Valor dos VPOs"]
 tipo = "decimal(18,2)"
 separador_decimal = "."
-unidade = "R$"
-descricao = "Valor dos Vales-Pedágio Obrigatórios emitidos no mês e na categoria. A fonte não informa a moeda; são reais. Ponto decimal, com uma ou duas casas."
+unidade = "não informada pela fonte"
+descricao = "Valor dos Vales-Pedágio Obrigatórios emitidos no mês e na categoria. A fonte não informa a unidade nem a moeda (a leitura como reais não está confirmada). Ponto decimal, com uma ou duas casas."

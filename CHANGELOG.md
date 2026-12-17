@@ -7,6 +7,19 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Contrato de colunas por dataset** (`src/antt_fetcher/contratos/<dataset_id>.columns.toml`, empacotado com o fetcher e lido por `antt_fetcher.lake.contrato()`): nomes descritivos, nome na fonte (com os cabeçalhos de todas as eras), tipo, formato de data, separador decimal, descrição e unidade de cada coluna dos 12 datasets. A tabela Variáveis das páginas em `docs/datasets/` passa a derivar dele.
+
+### Alterado
+
+- **BREAKING (para quem lê o lake): o Parquet passa a ser tipado e os nomes das colunas mudam** (`contract_version` 2, `quantilica.schema_version` 2). Datas viram `date`, quantidades `int32`, valores `decimal(18,2)`, coordenadas e medidas `float64`, `Sim`/`Não` viram lógicos e o instante com fuso de `praca-de-pedagio` vira `timestamp` em UTC. Exemplos de nomes: `concessionaria` → `nome_concessionaria`, `volume_total` → `quantidade_veiculos`, `km_m` → `quilometro`, `uf` → `sigla_uf`, `municipio` → `nome_municipio`, `data_da_passagem` → `data_passagem`, `mes_ano` → `data_trafego`, `ncm_carga` → `codigo_ncm_carga`, `no_de_vpos` → `quantidade_vpos`, `ano_de_emissao` → `ano` (partição), `categoria` e `categoria_eixo` → `categoria_veiculo`, `cpfcnpjtransportador` → `cpf_cnpj_transportador`. Cada página de `docs/datasets/` lista os nomes antigos e novos do seu dataset. Um lake gerado por versões anteriores precisa ser reconstruído a partir do bruto (`convert --force` não basta: misturaria colunas antigas e novas).
+- Ficam texto, por falta de formato no motor de tipos, o instante `dd-mm-aaaa hh:mm:ss` do Monitriip (`momento_parada`), a hora do dia (`hora_ocorrencia`, `hora_viagem_programada`) e o quilômetro de `acidentes-rodovias` (`quilometro`, que mistura km com vírgula, estaca `km+metros` e prefixos de letra).
+- Uma coluna do CSV ou do JSON que o contrato não declara faz a conversão do arquivo falhar, com o nome da coluna na mensagem; antes ela era gravada como texto.
+- O extra `analysis` passa a depender de um `quantilica-analytics` (e de um `quantilica-core`) com contrato de colunas tipado (`DataContract.from_toml`, `SCHEMA_VERSION`); os pisos de versão são fixados na release.
+- A mensagem de erro de conversão de um arquivo passa a ter todas as linhas do erro do motor (antes, só a primeira), para que a coluna que falhou apareça.
+- O arquivo bruto já convertido só é pulado sem ser lido quando o Parquet registra a mesma versão do contrato de colunas.
+
 ## [0.5.6] - 2026-12-20
 
 ### Corrigido

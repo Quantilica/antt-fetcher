@@ -1,58 +1,66 @@
 {
   "fonte": "antt",
   "dataset": "vale-pedagio-obrigatorio",
-  "gerado_em": "2026-11-10T14:17:38+00:00",
+  "gerado_em": "2026-12-17T12:57:56+00:00",
   "particoes": [
     "ano"
   ],
   "colunas": [
     {
-      "nome": "ano_de_emissao",
+      "nome": "mes",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "mes_de_emissao",
+      "nome": "categoria_transportador",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "categoria_do_transportador",
+      "nome": "modelo_vpo",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "modelo_do_vpo",
+      "nome": "quantidade_transportadores",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "no_de_transportadores",
+      "nome": "quantidade_veiculos",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "no_de_veiculos",
+      "nome": "quantidade_vpos",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "no_de_vpos",
+      "nome": "valor_vpos",
       "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "valor_dos_vpos",
-      "tipos": [
-        "large_string"
-      ]
+        "decimal128(18, 2)"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
     }
   ],
   "arquivos": 2

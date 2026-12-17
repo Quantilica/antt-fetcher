@@ -579,18 +579,7 @@ def test_contract_definition_names_and_descriptions(dataset_id: str) -> None:
         # A descrição vai para os docs: frase com ponto final.
         assert f.description.rstrip().endswith("."), f"{dataset_id}.{f.name}"
         if f.tipo and f.tipo.startswith(("decimal", "float", "int")):
-            assert f.unidade or f.name in _SEM_UNIDADE, f"{dataset_id}.{f.name}"
-
-
-# Numéricas sem unidade: ordinais, anos e medidas cuja unidade a fonte não informa.
-_SEM_UNIDADE = {
-    "ano",
-    "mes",
-    "ano_pnv_snv",
-    "numero_faixa",
-    "pdop",
-    "interrupcao",
-}
+            assert f.unidade, f"{dataset_id}.{f.name}"
 
 
 @pytest.mark.parametrize("dataset_id", converter.datasets())

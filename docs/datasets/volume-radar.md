@@ -13,7 +13,7 @@ dataset:
   granularidade: {espacial: "equipamento (radar), com rodovia, km e município", temporal: "dia ou mês"}
   formato_bruto: "CSV por concessionária (parte dos arquivos sem a linha de cabeçalho), separador ponto e vírgula, Windows-1252 ou UTF-8"
   lake: {estado: convertido, particoes: ["ano"], chave: [], colunas: 16}
-  unidades_de_medida: {volume_total: "veículos"}
+  unidades_de_medida: {quilometro: "km", latitude: "graus", longitude: "graus", numero_faixa: "número da faixa", quantidade_veiculos: "veículos"}
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-11-10
@@ -45,7 +45,7 @@ Tráfego de veículos nos radares de controle de velocidade das concessionárias
 | Partições | `ano` |
 | Chave | — |
 | Colunas | 16 |
-| Unidades de medida | `volume_total`: veículos |
+| Unidades de medida | `quilometro`: km; `latitude`: graus; `longitude`: graus; `numero_faixa`: número da faixa; `quantidade_veiculos`: veículos |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-11-10 |
@@ -62,30 +62,30 @@ Tráfego de veículos nos radares de controle de velocidade das concessionárias
 - Unidade de análise: uma contagem por equipamento, período, sentido, faixa, faixa de velocidade e tipo de veículo. Chave não verificada.
 - Cobertura anunciada pela fonte: a partir de 2022, mensal. O que veio nos 5 arquivos mensais abertos: 2022, 2025 e 2026; a cobertura de cada concessionária não foi levantada.
 - Layout: 15 colunas na fonte, mais `granularidade` no lake. Os 5 arquivos abertos são mensais consolidados (`mm/aaaa` em `data_da_passagem`) e sem cabeçalho.
-- Nulos (amostra de 5.297 linhas de 5 arquivos): `tipo_de_veiculo` nulo em 960 (18,1%), de uma concessionária que deixa o campo vazio; sem outro nulo. O lake tem exatamente as linhas do CSV, porque não há cabeçalho a descontar.
+- Nulos (amostra de 5.297 linhas de 5 arquivos): `tipo_veiculo` nulo em 960 (18,1%), de uma concessionária que deixa o campo vazio; sem outro nulo. O lake tem exatamente as linhas do CSV, porque não há cabeçalho a descontar.
 
 ## Variáveis
 
-Descrições do dicionário de dados da ANTT ("Dicionário de Dados - Tráfego de Veículos nos Radares"). Todos os valores chegam ao lake como texto. A coluna de partição `ano` não está nos arquivos.
+Descrições do dicionário de dados da ANTT ("Dicionário de Dados - Tráfego de Veículos nos Radares"). O Parquet é tipado (a tabela deriva do contrato de colunas do dataset). A coluna de partição `ano` não está nos arquivos.
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `concessionaria` | `concessionaria` | texto | Nome da concessionária que prestou as informações | — | todo |
-| `identificador` | `identificador` | texto | Nome do equipamento | — | todo |
-| `rodovia` | `rodovia` | texto | Rodovia responsável pela concessionária | `BR-116` | todo |
-| `uf` | `uf` | texto | Sigla do estado da rodovia | sigla de 2 letras | todo |
-| `km_m` | `km_m` | texto | Quilômetro mais a metragem. O dicionário dá `317,940`; os arquivos trazem ponto decimal (`317.940`) | km | todo |
-| `municipio` | `municipio` | texto | Município da localização do equipamento de sensoriamento de tráfego | — | todo |
-| `tipo_de_pista` | `tipo_de_pista` | texto | Tipo da pista onde a sinalização está localizada | `Principal`, `Marginal` | todo |
-| `latitude` | `latitude` | texto | Latitude do equipamento | graus decimais com ponto | todo |
-| `longitude` | `longitude` | texto | Longitude do equipamento | graus decimais com ponto | todo |
-| `data_da_passagem` | `data_da_passagem` | texto | Data da passagem; nos arquivos diários vem como `dd/mm/aaaa` e nos mensais consolidados como `mm/aaaa`. O dicionário dá `22/02/2002` | `dd/mm/aaaa` ou `mm/aaaa` | todo |
-| `sentido_da_passagem` | `sentido_da_passagem` | texto | Sentido da passagem | `Crescente`, `Decrescente`, `Crescente_Decrescente` (conferido) | todo |
-| `faixa_da_passagem` | `faixa_da_passagem` | texto | Número da faixa | 1, 2, 3 ou 4 | todo |
-| `velocidade` | `velocidade` | texto | Velocidade do veículo em km/h. O dicionário dá o exemplo `80km/h`; os arquivos trazem faixas (`81 - 100 KM/h`, `> 160 KM/h`, `<= 20 KM/h`), não a velocidade medida | faixas em km/h | todo |
-| `tipo_de_veiculo` | `tipo_de_veiculo` | texto | Tipo de veículo | `Moto`, `Veículo leve`, `Veículo pesado`, `Não identificado` (varia entre arquivos: `Passeio`, `Comercial`, `Ônibus`…) | todo |
-| `volume_total` | `volume_total` | texto | Total de veículos (volume de passagem) | veículos | todo |
-| `granularidade` | — | texto | Granularidade do arquivo de origem, calculada pelo conversor; não existe na fonte | `dia`, `mes` ou nulo (arquivo sem data) | todo |
+| `nome_concessionaria` | `concessionaria` | texto | Nome da concessionária que prestou as informações, como a fonte o publica (varia entre arquivos: com ou sem razão social completa, caixa alta ou baixa). | — | 2022 a 2026 |
+| `identificador_equipamento` | `identificador` | texto | Nome do equipamento (radar), como a concessionária o publica. | — | 2022 a 2026 |
+| `rodovia` | `rodovia` | texto | Rodovia onde o equipamento está instalado, no formato da fonte (por exemplo BR-116). | — | 2022 a 2026 |
+| `sigla_uf` | `uf` | texto | Sigla da unidade da federação da rodovia. | — | 2022 a 2026 |
+| `quilometro` | `km_m` | número | Quilômetro do equipamento na rodovia, com a metragem em fração decimal (317.940 é o quilômetro 317,94). O dicionário da fonte dá vírgula decimal; os arquivos trazem ponto. | km | 2022 a 2026 |
+| `nome_municipio` | `municipio` | texto | Nome do município onde o equipamento de sensoriamento de tráfego está localizado. | — | 2022 a 2026 |
+| `tipo_pista` | `tipo_de_pista` | texto | Tipo da pista onde o equipamento está instalado (Principal ou Marginal). | — | 2022 a 2026 |
+| `latitude` | `latitude` | número | Latitude do equipamento, em graus decimais (WGS 84). | graus | 2022 a 2026 |
+| `longitude` | `longitude` | número | Longitude do equipamento, em graus decimais (WGS 84). | graus | 2022 a 2026 |
+| `data_passagem` | `data_da_passagem` / `mes_ano` / `data` | data | Data da passagem dos veículos. Os arquivos diários trazem o dia (dd/mm/aaaa); os mensais consolidados só o mês e o ano (mm/aaaa), e então a coluna guarda o primeiro dia do mês: a coluna `granularidade` diz qual dos dois é o arquivo. | — | 2022 a 2026 |
+| `sentido_passagem` | `sentido_da_passagem` | texto | Sentido da passagem: Crescente, Decrescente ou Crescente/Decrescente (a grafia do último varia entre arquivos). | — | 2022 a 2026 |
+| `numero_faixa` | `faixa_da_passagem` | inteiro | Número da faixa de rolamento em que o veículo passou (1, 2, 3 ou 4). | número da faixa | 2022 a 2026 |
+| `faixa_velocidade` | `velocidade` | texto | Faixa de velocidade do veículo, em km/h, como rótulo da fonte (por exemplo 21 - 50 KM/h, > 160 KM/h, <= 20 KM/h). Não é a velocidade medida; em alguns arquivos o rótulo vem truncado (81 - 100 K). | — | 2022 a 2026 |
+| `tipo_veiculo` | `tipo_de_veiculo` | texto | Tipo de veículo, no vocabulário da concessionária (Moto, Passeio, Comercial, Ônibus, Veículo leve, Veículo pesado, Não classificado e variações); vazio em alguns arquivos. | — | 2022 a 2026 |
+| `quantidade_veiculos` | `volume_total` | inteiro | Total de veículos (volume de passagem) no equipamento, na data, faixa, faixa de velocidade e tipo de veículo. | veículos | 2022 a 2026 |
+| `granularidade` | `granularidade` | texto | Granularidade do arquivo de origem, calculada pelo conversor (não existe na fonte): `dia` quando o arquivo traz a passagem dia a dia, `mes` quando é o consolidado mensal; nulo quando o arquivo não tem coluna de data. Somar `dia` e `mes` do mesmo período conta o tráfego duas vezes. | — | 2022 a 2026 |
 
 ## No lake
 
@@ -93,14 +93,15 @@ Descrições do dicionário de dados da ANTT ("Dicionário de Dados - Tráfego d
 - `ano` vem de `data_da_passagem` (`dd/mm/aaaa` ou `mm/aaaa`).
 - `granularidade` (`dia` ou `mes`) é do arquivo, igual em todas as linhas dele: o arquivo diário e o mensal consolidado do mesmo período caem na mesma partição `ano`, e a coluna os separa. Vale o que o nome do recurso diz (`_mensal_consolidado`); sem isso, o arquivo é `mes` quando pelo menos 90% das linhas têm `mm/aaaa` ou o dia 01, e `dia` no resto. **Ressalva:** um arquivo diário cujo nome não traz `diario` e que só tenha datas no dia 01 (por exemplo, um recorte de um único dia 01) sai `mes`; o nome do recurso, quando existe, prevalece.
 - Arquivo sem cabeçalho: a primeira linha com 15 campos que não é o cabeçalho recebe os nomes do dicionário, na ordem. Se a ordem real das colunas diferisse, as colunas ficariam trocadas; nos 5 arquivos abertos a ordem coincide com a do dicionário.
-- Todas as colunas são texto.
+- O Parquet é tipado pelo contrato de colunas do dataset (`src/antt_fetcher/contratos/volume-radar.columns.toml`, lido por `antt_fetcher.lake.contrato`): nomes descritivos em português, datas `date`, quantidades `int32`, valores `decimal` exato, medidas `float64`; códigos e identificadores continuam texto. `data_da_passagem` (`dd/mm/aaaa`; nos mensais consolidados, `mm/aaaa`, que vira o primeiro dia do mês) vira `date` em `data_passagem`; `km_m` vira `quilometro` (`float64`); `volume_total` vira `quantidade_veiculos` (`int32`); `faixa_da_passagem` vira `numero_faixa` (`int32`). `granularidade` é calculada pelo conversor e fica texto.
+- Nomes antes do lake tipado (`schema_version` 2; o lake desta fonte é reconstruído a partir do bruto, sem `--force` por cima do anterior): `concessionaria` → `nome_concessionaria`, `data_da_passagem` → `data_passagem`, `faixa_da_passagem` → `numero_faixa`, `identificador` → `identificador_equipamento`, `km_m` → `quilometro`, `municipio` → `nome_municipio`, `sentido_da_passagem` → `sentido_passagem`, `tipo_de_pista` → `tipo_pista`, `tipo_de_veiculo` → `tipo_veiculo`, `uf` → `sigla_uf`, `velocidade` → `faixa_velocidade`, `volume_total` → `quantidade_veiculos`. Os nomes que não aparecem nesta lista não mudaram de nome (só de tipo).
 - Esquema de referência (`volume-radar.schema.json`): 16 colunas, gerado de 6 arquivos de amostra (diários e mensais consolidados, com e sem cabeçalho).
 
 ## Cuidados de uso
 
-- **Dupla contagem entre arquivos diário e mensal.** O pacote traz, por concessionária, um arquivo diário (`volume-radar-<c>.csv`) e um mensal consolidado (`volume-radar-<c>_mensal_consolidado.csv`) para quase todas; os dois estão vigentes no bruto e caem na mesma partição `ano`. Conferido (2026-11-10) na CRT e na Via040: o total mensal de `volume_total` é idêntico nos dois arquivos (7.297.396 e 558.649 veículos). **Filtre `granularidade = "dia"` (ou `"mes"`) antes de somar**, senão o tráfego é contado duas vezes.
+- **Dupla contagem entre arquivos diário e mensal.** O pacote traz, por concessionária, um arquivo diário (`volume-radar-<c>.csv`) e um mensal consolidado (`volume-radar-<c>_mensal_consolidado.csv`) para quase todas; os dois estão vigentes no bruto e caem na mesma partição `ano`. Conferido (2026-11-10) na CRT e na Via040: o total mensal de `quantidade_veiculos` (`volume_total` na fonte) é idêntico nos dois arquivos (7.297.396 e 558.649 veículos). **Filtre `granularidade = "dia"` (ou `"mes"`) antes de somar**, senão o tráfego é contado duas vezes.
 - **Recursos de nome nu se somam aos demais.** O bruto tem arquivos de nome nu (`volume-radar@AAAAMMDD.csv`), gravados por versões antigas do fetcher que davam o mesmo nome a recursos diferentes do pacote (MS Via, Autopista Fluminense mensal, Ecoponte, Eco101 e outros). A versão vigente é escolhida por recurso (URL do manifesto ao lado), então todos entram, cada um no seu Parquet (`volume-radar_<id8>.parquet`). Um arquivo de nome nu sem manifesto ao lado segue a regra do nome (só o mais recente de cada nome).
-- **Velocidade é faixa e data pode ser só mês** (`mm/aaaa`) nos arquivos mensais consolidados; `granularidade` registra se o arquivo é diário ou mensal.
+- **Velocidade é faixa e data pode ser só mês.** `faixa_velocidade` (`velocidade` na fonte) é um rótulo de faixa; nos arquivos mensais consolidados `data_passagem` é o primeiro dia do mês (a fonte traz `mm/aaaa`), e `granularidade` registra se o arquivo é diário ou mensal.
 - **Volume por linha é agregado** (até 892.624 veículos por linha nos mensais).
 
 ## Exemplos
@@ -113,9 +114,9 @@ import polars as pl
 r = pl.scan_parquet("lake/antt/volume-radar/ano=2025/*.parquet")
 mensal = (
     r.filter(pl.col("granularidade") == "mes")
-    .group_by("concessionaria", "data_da_passagem")
-    .agg(pl.col("volume_total").cast(pl.Int64).sum().alias("veiculos"))
-    .sort("concessionaria", "data_da_passagem")
+    .group_by("nome_concessionaria", "data_passagem")
+    .agg(pl.col("quantidade_veiculos").cast(pl.Int64).sum().alias("veiculos"))
+    .sort("nome_concessionaria", "data_passagem")
     .collect()
 )
 ```

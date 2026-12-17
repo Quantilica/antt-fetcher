@@ -12,8 +12,8 @@ dataset:
   unidade: "o investimento realizado em um ano por uma concessionária"
   granularidade: {espacial: "concessionária", temporal: "ano"}
   formato_bruto: "CSV único, Windows-1252, separador ponto e vírgula"
-  lake: {estado: convertido, particoes: ["ano"], chave: ["ano", "concessionaria"], colunas: 2}
-  unidades_de_medida: {valor: "R$"}
+  lake: {estado: convertido, particoes: ["ano"], chave: ["ano", "nome_concessionaria"], colunas: 2}
+  unidades_de_medida: {valor_investimento: "R$"}
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-11-10
@@ -43,9 +43,9 @@ Total anual de investimentos que cada concessionária de rodovia federal informa
 | Formato bruto | CSV único, Windows-1252, separador ponto e vírgula |
 | Estado no lake | convertido |
 | Partições | `ano` |
-| Chave | `ano`, `concessionaria` |
+| Chave | `ano`, `nome_concessionaria` |
 | Colunas | 2 |
-| Unidades de medida | `valor`: R$ |
+| Unidades de medida | `valor_investimento`: R$ |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-11-10 |
@@ -60,27 +60,28 @@ Total anual de investimentos que cada concessionária de rodovia federal informa
 
 - Unidade de análise: um par ano e concessionária (único nas 393 linhas conferidas).
 - Cobertura: 2010 a 2025 (o ano é a coluna `ano` do CSV, que vira a partição).
-- Layout: 3 colunas no CSV (`concessionaria`, `ano`, `Valor`); no lake `ano` é partição e fica `concessionaria` e `valor`.
-- Nulos (arquivo inteiro): `valor` é nulo em 58 das 393 linhas (14,8%), principalmente nos primeiros anos e concessões novas.
+- Layout: 3 colunas no CSV (`concessionaria`, `ano`, `Valor`); no lake `ano` é partição e ficam `nome_concessionaria` e `valor_investimento`.
+- Nulos (arquivo inteiro): `valor_investimento` é nulo em 58 das 393 linhas (14,8%), principalmente nos primeiros anos e concessões novas.
 
 ## Variáveis
 
-Descrições do dicionário de dados da ANTT ("Dicionário de Dados - Investimentos"). Todos os valores chegam ao lake como texto. A coluna `ano` do CSV vira a partição.
+Descrições do dicionário de dados da ANTT ("Dicionário de Dados - Investimentos"). O Parquet é tipado (a tabela deriva do contrato de colunas do dataset). A coluna `ano` do CSV vira a partição.
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `concessionaria` | `concessionaria` | texto | Nome da concessionária que prestou as informações | 40 nomes distintos (inclui nomes de concessões encerradas) | todo |
-| `valor` | `Valor` | texto | Total de investimentos realizados no ano pela concessionária, segundo o dicionário (que dá o exemplo "R$ 865.467,89"). No arquivo vem como número inteiro, sem separadores (`176811000`) e vazio em 14,8% das linhas | R$ (a unidade é a do dicionário; o arquivo não a repete) | todo |
+| `nome_concessionaria` | `concessionaria` | texto | Nome da concessionária que prestou as informações, como a fonte o publica (varia entre arquivos: com ou sem razão social completa, caixa alta ou baixa). Inclui concessões encerradas. | — | 2010 a 2025 |
+| `valor_investimento` | `Valor` | decimal | Total de investimentos realizados no ano pela concessionária (o ano é a partição `ano`). No arquivo vem como número inteiro, sem separador de milhar nem casas decimais. | R$ | 2010 a 2025 |
 
 ## No lake
 
 - Dataset `antt/investimentos`, particionado por `ano` (da coluna `ano` do CSV, que é removida dos dados), um Parquet por ano (`investimentos_<id8>.parquet`, em que `<id8>` são os 8 primeiros caracteres do id do recurso na URL do manifesto).
-- Todas as colunas são texto.
+- O Parquet é tipado pelo contrato de colunas do dataset (`src/antt_fetcher/contratos/investimentos.columns.toml`, lido por `antt_fetcher.lake.contrato`): nomes descritivos em português, datas `date`, quantidades `int32`, valores `decimal` exato, medidas `float64`; códigos e identificadores continuam texto. O valor vem como número inteiro e vira `decimal(18,2)`.
+- Nomes antes do lake tipado (`schema_version` 2; o lake desta fonte é reconstruído a partir do bruto, sem `--force` por cima do anterior): `concessionaria` → `nome_concessionaria`, `valor` → `valor_investimento`. Os nomes que não aparecem nesta lista não mudaram de nome (só de tipo).
 - Esquema de referência (`investimentos.schema.json`): 2 colunas, gerado da conversão do arquivo inteiro.
 
 ## Cuidados de uso
 
-- **Vazio não é zero.** `valor` vazio (14,8% das linhas) significa que a fonte não informou; não some como zero sem avaliar.
+- **Vazio não é zero.** `valor_investimento` vazio (14,8% das linhas) significa que a fonte não informou; não some como zero sem avaliar.
 - **Valor sem unidade no arquivo.** A unidade em reais vem do dicionário; os valores aparecem arredondados (`176811000`).
 - **Conjunto de concessionárias muda** com o tempo (40 nomes distintos), incluindo concessões encerradas e rebatizadas; não compare séries sem tratar os nomes.
 
@@ -93,12 +94,9 @@ import polars as pl
 
 i = pl.scan_parquet("lake/antt/investimentos/ano=*/*.parquet", include_file_paths="arquivo")
 total = (
-    i.with_columns(
-        ano=pl.col("arquivo").str.extract(r"ano=(\d{4})").cast(pl.Int32),
-        v=pl.col("valor").cast(pl.Float64),
-    )
+    i.with_columns(ano=pl.col("arquivo").str.extract(r"ano=(\d{4})").cast(pl.Int32))
     .group_by("ano")
-    .agg(pl.col("v").sum().alias("investimento_r$"))
+    .agg(pl.col("valor_investimento").sum().alias("investimento_r$"))
     .sort("ano")
     .collect()
 )

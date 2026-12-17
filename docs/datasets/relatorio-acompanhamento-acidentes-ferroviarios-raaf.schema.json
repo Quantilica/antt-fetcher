@@ -1,179 +1,233 @@
 {
   "fonte": "antt",
   "dataset": "relatorio-acompanhamento-acidentes-ferroviarios-raaf",
-  "gerado_em": "2026-11-10T14:54:55+00:00",
+  "gerado_em": "2026-12-17T12:58:19+00:00",
   "particoes": [
     "ano"
   ],
   "colunas": [
     {
-      "nome": "gravidade",
+      "nome": "acidente_grave",
       "tipos": [
-        "large_string"
-      ]
+        "bool"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "concessionaria",
+      "nome": "sigla_concessionaria",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
       "nome": "data_ocorrencia",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
       "nome": "hora_ocorrencia",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "uf",
+      "nome": "sigla_uf",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "municipio",
+      "nome": "nome_municipio",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "linha",
+      "nome": "nome_linha",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
       "nome": "quilometro_inicial",
       "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "estacao_anterior",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "estacao_posterior",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "perimetro_urbano",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "causa_direta",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "natureza",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "interrupcao",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "prefixo",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "servico_transporte",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "n_feridos",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "n_obitos",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "mercadoria",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "equipagem",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "outra_ferrovia",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "pn",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "indice_de_acidentes_por_milhao_de_trem_km",
-      "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
       "nome": "quilometro_final",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "causa_contibutiva",
+      "nome": "nome_estacao_anterior",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "n_trem",
+      "nome": "nome_estacao_posterior",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "perimetro_urbano",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "causa_direta",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "causa_contributiva",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "natureza",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "interrupcao",
+      "tipos": [
+        "double"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_trens",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "prefixo_trem",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
     },
     {
       "nome": "double_stack",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "prejuizo_financeiro",
+      "nome": "servico_transporte",
       "tipos": [
-        "large_string"
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_feridos",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_obitos",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "mercadoria",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "equipagem",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "sigla_outra_ferrovia",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "ocorreu_em_passagem_em_nivel",
+      "tipos": [
+        "bool"
+      ],
+      "periodo_inicio": "2004",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_prejuizo_financeiro",
+      "tipos": [
+        "decimal128(18, 2)"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "indice_acidentes_por_milhao_trem_km",
+      "tipos": [
+        "double"
       ]
     }
   ],
-  "arquivos": 44
+  "arquivos": 30
 }

@@ -87,6 +87,7 @@ nome = "numero_faixa"
 nome_na_fonte = ["faixa_da_passagem"]
 tipo = "int32"
 separador_decimal = "."
+unidade = "número da faixa"
 descricao = "Número da faixa de rolamento em que o veículo passou (1, 2, 3 ou 4)."
 
 [[coluna]]

@@ -49,6 +49,7 @@ descricao = "Longitude do ponto da parada, em graus decimais (WGS 84), com até 
 nome = "pdop"
 nome_na_fonte = ["pdop"]
 tipo = "float64"
+unidade = "adimensional"
 descricao = "PDOP (Position Dilution of Precision) do receptor de posicionamento no momento da parada: quanto menor, mais precisa a posição. A fonte mistura ponto e vírgula como separador decimal entre arquivos; os dois são lidos."
 
 [[coluna]]

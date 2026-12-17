@@ -109,6 +109,7 @@ nome = "interrupcao"
 nome_na_fonte = ["Interrupção"]
 tipo = "float64"
 separador_decimal = "."
+unidade = "não informada pela fonte"
 descricao = "Valor numérico da interrupção do tráfego causada pelo acidente (o dicionário trata a coluna como numérica; o valor 0.0 é sem interrupção). A fonte não informa a unidade."
 
 [[coluna]]
@@ -184,8 +185,8 @@ nome = "valor_prejuizo_financeiro"
 nome_na_fonte = ["Prejuízo_Financeiro"]
 tipo = "decimal(18,2)"
 separador_decimal = ","
-unidade = "R$"
-descricao = "Estimativa do dano financeiro do acidente (infraestrutura, limpeza, perda de mercadoria, despesas médicas e outros), com vírgula decimal. A fonte não informa a moeda; são reais. Só existe nos arquivos de acidentes de dezembro de 2020 em diante."
+unidade = "não informada pela fonte"
+descricao = "Estimativa do dano financeiro do acidente (infraestrutura, limpeza, perda de mercadoria, despesas médicas e outros), com vírgula decimal. A fonte não informa a unidade nem a moeda (a leitura como reais não está confirmada). Só existe nos arquivos de acidentes de dezembro de 2020 em diante."
 
 [[coluna]]
 nome = "indice_acidentes_por_milhao_trem_km"

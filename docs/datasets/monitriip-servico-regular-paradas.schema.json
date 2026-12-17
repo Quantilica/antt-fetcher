@@ -1,7 +1,7 @@
 {
   "fonte": "antt",
   "dataset": "monitriip-servico-regular-paradas",
-  "gerado_em": "2026-11-10T14:17:38+00:00",
+  "gerado_em": "2026-12-17T12:58:08+00:00",
   "particoes": [
     "ano"
   ],
@@ -9,87 +9,115 @@
     {
       "nome": "codigo_viagem",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
       "nome": "cnpj",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
       "nome": "placa",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
-      "nome": "motivo_parada",
+      "nome": "codigo_motivo_parada",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
       "nome": "latitude",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
       "nome": "longitude",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
       "nome": "pdop",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
-      "nome": "data_parada",
+      "nome": "momento_parada",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
       "nome": "numero_imei",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
-      "nome": "nu_linha",
+      "nome": "numero_linha",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
       "nome": "tipo_viagem",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
-      "nome": "data_viagem_progamada",
+      "nome": "data_viagem_programada",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
-      "nome": "hora_viagem_progamada",
+      "nome": "hora_viagem_programada",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     },
     {
-      "nome": "sentido_linha",
+      "nome": "sentido_linha_volta",
       "tipos": [
-        "large_string"
-      ]
+        "bool"
+      ],
+      "periodo_inicio": "2018",
+      "periodo_fim": "2025"
     }
   ],
-  "arquivos": 2
+  "arquivos": 83
 }

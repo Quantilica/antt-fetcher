@@ -1,59 +1,75 @@
 {
   "fonte": "antt",
   "dataset": "ciot",
-  "gerado_em": "2026-11-10T14:17:38+00:00",
+  "gerado_em": "2026-12-17T12:58:08+00:00",
   "particoes": [
     "ano"
   ],
   "colunas": [
     {
-      "nome": "municipio_origem",
+      "nome": "nome_municipio_origem",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "uf_origem",
+      "nome": "sigla_uf_origem",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "municipio_destino",
+      "nome": "nome_municipio_destino",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "uf_destino",
+      "nome": "sigla_uf_destino",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "ncm_carga",
+      "nome": "codigo_ncm_carga",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
       "nome": "quantidade_ciots",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "quantidade_trc",
+      "nome": "quantidade_transportadores",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     },
     {
       "nome": "quantidade_contratantes",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2026"
     }
   ],
-  "arquivos": 4
+  "arquivos": 77
 }

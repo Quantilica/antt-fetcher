@@ -12,8 +12,8 @@ dataset:
   unidade: "o volume de veículos de uma praça, sentido, tipo de cobrança e categoria em um mês (arquivos mensais) ou em um dia (arquivos diários)"
   granularidade: {espacial: "praça de pedágio, com concessionária e sentido", temporal: "mês, ou dia nos arquivos diários de 2024 em diante"}
   formato_bruto: "CSV (cada recurso do pacote é um arquivo), Windows-1252 na maior parte (alguns UTF-8), separador ponto e vírgula, texto entre aspas só em parte dos arquivos"
-  lake: {estado: convertido, particoes: ["ano"], chave: [], colunas: 10}
-  unidades_de_medida: {volume_total: "veículos"}
+  lake: {estado: convertido, particoes: ["ano"], chave: [], colunas: 9}
+  unidades_de_medida: {quantidade_veiculos: "veículos"}
   dados_pessoais: nenhum
   eras:
     - {desde: "2024", mudanca: "`categoria` dá lugar a `categoria_eixo`; passam a existir, além dos arquivos mensais consolidados, arquivos diários por concessionária com 3,3 milhões de linhas por ano"}
@@ -45,8 +45,8 @@ Volume de tráfego por praça de pedágio informado pelas concessionárias de ro
 | Estado no lake | convertido |
 | Partições | `ano` |
 | Chave | — |
-| Colunas | 10 |
-| Unidades de medida | `volume_total`: veículos |
+| Colunas | 9 |
+| Unidades de medida | `quantidade_veiculos`: veículos |
 | Dados pessoais | nenhum |
 | Eras | 2024: `categoria` dá lugar a `categoria_eixo`; passam a existir, além dos arquivos mensais consolidados, arquivos diários por concessionária com 3,3 milhões de linhas por ano |
 | Revisado em | 2026-11-10 |
@@ -62,42 +62,43 @@ Volume de tráfego por praça de pedágio informado pelas concessionárias de ro
 
 - Unidade de análise: o volume de uma combinação concessionária, praça, sentido, tipo de cobrança, categoria e tipo de veículo em um mês (ou dia). Chave não verificada.
 - Cobertura anunciada pela fonte: 2010 em diante, cobertura temporal "Anual" e atualização "Mensal". O que o lake pode ter: 2010 a 2026, com 2023 inclusive.
-- Eras: de 2010 a 2022 a categoria vem em `categoria`; de 2024 em diante em `categoria_eixo` (código numérico). O dicionário anterior a 2023 usa `categoria`; o de 2023 usa `categoria_eixo` e `Tipo de Cobrança`. A `mes_ano` varia de formato conforme o arquivo: `01/MM/AAAA` (dia 01) nos mensais de 2010 a 2023, `dd/mm/aaaa` nos diários e `mm/aaaa` nos mensais consolidados de 2024 em diante.
-- Nulos (amostra de 5 arquivos, 429.634 linhas: 2010, 2020, 2021, 2024 mensal e o arquivo de nome nu de 2026, medida antes da coluna `granularidade`): `categoria` é nula em 60,2% (as linhas dos arquivos de 2024 e 2026) e `categoria_eixo` em 39,8% (as dos arquivos até 2021), porque cada era usa uma das duas colunas. Os demais campos não têm nulo na amostra.
+- Eras: de 2010 a 2022 a categoria vem em `categoria`; de 2024 em diante em `categoria_eixo` (código numérico). No lake as duas são a mesma coluna, `categoria_veiculo`. O dicionário anterior a 2023 usa `categoria`; o de 2023 usa `categoria_eixo` e `Tipo de Cobrança`. A `mes_ano` (`data_trafego` no lake) varia de formato conforme o arquivo: `01/MM/AAAA` (dia 01) nos mensais de 2010 a 2023, `dd/mm/aaaa` nos diários e `mm/aaaa` nos mensais consolidados de 2024 em diante.
+- Nulos (amostra de 5 arquivos, 429.634 linhas: 2010, 2020, 2021, 2024 mensal e o arquivo de nome nu de 2026, medida antes da coluna `granularidade`): `categoria` é nula em 60,2% (as linhas dos arquivos de 2024 e 2026) e `categoria_eixo` em 39,8% (as dos arquivos até 2021), porque cada era usa uma das duas colunas; no lake `categoria_veiculo` reúne as duas e não tem nulo. Os demais campos não têm nulo na amostra.
 
 ## Variáveis
 
-Descrições do dicionário de dados da ANTT (dois PDFs, o de 2010 a 2022 e o de 2023). Todos os valores chegam ao lake como texto. A coluna de partição `ano` não está nos arquivos.
+Descrições do dicionário de dados da ANTT (dois PDFs, o de 2010 a 2022 e o de 2023). O Parquet é tipado (a tabela deriva do contrato de colunas do dataset). A coluna de partição `ano` não está nos arquivos.
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `concessionaria` | `concessionaria` | texto | Nome da concessionária que prestou as informações | — | todo |
-| `mes_ano` | `mes_ano` | texto | Data de referência. A fonte dá o formato `jan-17`; nos arquivos conferidos vem como `01/MM/AAAA` (sempre o dia 01) nos mensais de 2010 a 2023, como `dd/mm/aaaa` nos arquivos diários e como `mm/aaaa` nos mensais consolidados de 2024 em diante | `dd/mm/aaaa` ou `mm/aaaa` | todo |
-| `sentido` | `sentido` | texto | Orientação de direção geral da praça | `Crescente`, `Decrescente` | todo |
-| `praca` | `praca` | texto | Nome dado para a praça de pedágio; o formato é livre (por exemplo `2 (Vargem)`, `1 Sul (Mairiporã)`) | — | todo |
-| `tipo_cobranca` | `tipo_cobranca` | texto | Tipo de cobrança. O dicionário de 2023 a chama `Tipo de Cobrança` | `Manual`, `Automática`, `OCR/PLACA`, `N/I` (conferido) | todo |
-| `categoria` | `categoria` | texto | Representação veicular na tabela de tarifas (dicionário anterior a 2023). Valores livres, como `Categoria 6` ou `Veículo Comercial 3 eixos` | — | 2010 a 2022 |
-| `tipo_de_veiculo` | `tipo_de_veiculo` | texto | Classificação veicular | `Comercial`, `Passeio`, `Moto`, `Veículo Pequeno` (conferido) | todo |
-| `volume_total` | `volume_total` | texto | Volume total de veículos que passaram na praça. Texto com vírgula decimal e `,00` (por exemplo `13,00`) | veículos | todo |
-| `granularidade` | — | texto | Granularidade do arquivo de origem, calculada pelo conversor; não existe na fonte | `dia`, `mes` ou nulo (arquivo sem data) | todo |
-| `categoria_eixo` | `categoria_eixo` | texto | Categoria por número de eixos ou da tabela de tarifas (dicionário de 2023, `categoria_eixo`); nos arquivos conferidos é um código numérico de 1 a 20 como texto | 1 a 20, como texto (conferido) | 2024 em diante |
+| `nome_concessionaria` | `concessionaria` | texto | Nome da concessionária que prestou as informações, como a fonte o publica (varia entre arquivos: com ou sem razão social completa, caixa alta ou baixa). | — | 2011 a 2026 |
+| `data_trafego` | `mes_ano` | data | Data de referência do volume. Os arquivos diários trazem o dia (dd/mm/aaaa); os mensais de 2010 a 2023 trazem o dia 01 de cada mês; os mensais consolidados de 2024 em diante trazem só mês e ano (mm/aaaa) e então a coluna guarda o primeiro dia do mês. A coluna `granularidade` diz se o arquivo é diário ou mensal. | — | 2011 a 2026 |
+| `sentido` | `sentido` | texto | Orientação de direção da praça (Crescente ou Decrescente, em grafias variadas: caixa alta, baixa e com espaço no fim). | — | 2011 a 2026 |
+| `nome_praca_pedagio` | `praca` | texto | Nome dado à praça de pedágio; formato livre, que varia entre concessionárias (por exemplo 2 (Vargem), P01 - Floresta). | — | 2011 a 2026 |
+| `tipo_cobranca` | `tipo_cobranca` | texto | Tipo de cobrança: Manual, Automática, OCR/PLACA ou N/I (não informado). | — | 2011 a 2026 |
+| `categoria_veiculo` | `categoria` / `categoria_eixo` | texto | Categoria do veículo na tabela de tarifas, como a fonte grava. Os arquivos até 2022 a chamam de `categoria` (Categoria 6, Veículo Comercial 3 eixos); os de 2024 em diante, de `categoria_eixo` (um código de 1 a 20 ou o texto da categoria por eixos). | — | 2011 a 2026 |
+| `tipo_veiculo` | `tipo_de_veiculo` | texto | Classificação do veículo (Comercial, Passeio, Moto, Veículo Pequeno), em grafias variadas de caixa. | — | 2011 a 2026 |
+| `quantidade_veiculos` | `volume_total` | decimal | Volume total de veículos que passaram na praça. A fonte grava com vírgula decimal e duas casas (13,00); poucas linhas têm fração ou valor negativo, mantidos como vieram. | veículos | 2011 a 2026 |
+| `granularidade` | `granularidade` | texto | Granularidade do arquivo de origem, calculada pelo conversor (não existe na fonte): `dia` quando o arquivo traz o volume dia a dia, `mes` quando é mensal; nulo quando o arquivo não tem coluna de data. Somar `dia` e `mes` do mesmo período conta o tráfego duas vezes. | — | 2011 a 2026 |
 
 ## No lake
 
 - Dataset `antt/volume-trafego-praca-pedagio`, particionado por `ano`, um Parquet por arquivo de origem.
 - `ano` vem da coluna `mes_ano` (qualquer grupo de 4 dígitos na linha, entre 1900 e 2100); linha sem ano válido iria para a partição `ano=__HIVE_DEFAULT_PARTITION__` (não houve na amostra).
 - `granularidade` (`dia` ou `mes`) é do arquivo, igual em todas as linhas dele: o arquivo diário e o mensal consolidado do mesmo período caem na mesma partição `ano`, e a coluna os separa. Vale o que o nome do recurso diz (`_diario`, `_mensal_consolidado`); sem isso, o arquivo é `mes` quando pelo menos 90% das linhas têm `mm/aaaa` ou o dia 01, e `dia` no resto. Os mensais de 2010 a 2022 (`01/MM/AAAA`) saem `mes`. O de 2023 também (99,5% das linhas no dia 01), embora tenha 734 linhas em outras datas: `31/01` e `31/03/2023` (CRO, o mês inteiro com data do último dia), `02/12/2023` (CONCER, idem) e 226 linhas diárias de janeiro da Ecovias do Araguaia; essas linhas ficam `mes` como o resto do arquivo. **Ressalva:** um arquivo diário cujo nome não traz `diario` e que só tenha datas no dia 01 (por exemplo, um recorte de um único dia 01) sai `mes`; o nome do recurso, quando existe, prevalece.
-- Todas as colunas são texto, com nomes normalizados (minúsculas, sem acento). Arquivos UTF-8 e Windows-1252 são lidos com decodificação própria; aspas internas soltas são reparadas.
-- Esquema de referência (`volume-trafego-praca-pedagio.schema.json`): 10 colunas, gerado de uma conversão de 6 arquivos de amostra (2010, 2020, 2021, 2024 mensal, o arquivo de nome nu de 2026 e o início do diário de 2026).
+- O Parquet é tipado pelo contrato de colunas do dataset (`src/antt_fetcher/contratos/volume-trafego-praca-pedagio.columns.toml`, lido por `antt_fetcher.lake.contrato`): nomes descritivos em português, datas `date`, quantidades `int32`, valores `decimal` exato, medidas `float64`; códigos e identificadores continuam texto. `mes_ano` (`dd/mm/aaaa` ou `mm/aaaa`, que vira o primeiro dia do mês) vira `date` em `data_trafego`; `volume_total` (vírgula decimal, `13,00`) vira `quantidade_veiculos` (`decimal(18,2)`: poucas linhas têm fração ou valor negativo, mantidos como vieram); `categoria` e `categoria_eixo` viram `categoria_veiculo`. `granularidade` é calculada pelo conversor e fica texto.
+- Arquivos UTF-8 e Windows-1252 são lidos com decodificação própria; aspas internas soltas são reparadas.
+- Nomes antes do lake tipado (`schema_version` 2; o lake desta fonte é reconstruído a partir do bruto, sem `--force` por cima do anterior): `categoria` → `categoria_veiculo`, `categoria_eixo` → `categoria_veiculo`, `concessionaria` → `nome_concessionaria`, `mes_ano` → `data_trafego`, `praca` → `nome_praca_pedagio`, `tipo_de_veiculo` → `tipo_veiculo`, `volume_total` → `quantidade_veiculos`. Os nomes que não aparecem nesta lista não mudaram de nome (só de tipo).
+- Esquema de referência (`volume-trafego-praca-pedagio.schema.json`): 9 colunas, gerado de uma conversão de 6 arquivos de amostra (2010, 2020, 2021, 2024 mensal, o arquivo de nome nu de 2026 e o início do diário de 2026).
 
 ## Cuidados de uso
 
 - **Dupla contagem entre arquivos diário e mensal.** Em 2024, o arquivo mensal consolidado e o arquivo diário (`2024 Diário`) somam o mesmo total: 834.732.408 veículos nos dois (143.377 linhas no mensal, 3.312.763 no diário; conferido em 2026-11-10). Os dois caem em `ano=2024`, então somar a partição conta o tráfego duas vezes. **Filtre `granularidade = "mes"` (ou `"dia"`) antes de somar.** O mesmo padrão (diário e `_mensal_consolidado`) vale para 2025 e 2026 pelos nomes de recurso; não foi comparado numericamente.
 - **Dois arquivos diários de 2024.** O portal lista, além do `2024 Diário` (maio de 2026), o recurso `2024` de maio de 2025 (`volume-trafego-praca-pedagio-2024.csv`, nome nu no bruto): 3.358.858 linhas e 848.941.037 veículos, contra 3.312.763 e 834.732.408 do diário novo. São revisões do mesmo período, os dois são vigentes no lake (cada um no seu Parquet) e somar `granularidade = "dia"` de 2024 conta o ano duas vezes: use um só deles (o `2024 Diário` é o mais recente).
 - **Recursos de nome nu se somam aos demais.** O bruto tem arquivos de nome nu (`volume-trafego-praca-pedagio@AAAAMMDD.csv`), gravados por versões antigas do fetcher que davam o mesmo nome a recursos diferentes do pacote (2023, 2024 e o mensal de 2026, entre outros). A versão vigente é escolhida por recurso (URL do manifesto ao lado), então todos entram, cada um no seu Parquet (`volume-trafego-praca-pedagio_<id8>.parquet`); o ano de 2023 passa a existir no lake. Um arquivo de nome nu sem manifesto ao lado segue a regra do nome (só o mais recente de cada nome).
-- **Volume é texto com vírgula decimal** (`13,00`); troque a vírgula por ponto antes de somar.
-- **`mes_ano` muda de formato** entre os mensais de 2010 a 2023 (`01/MM/AAAA`), os diários (`dd/mm/aaaa`) e os mensais consolidados (`mm/aaaa`); extraia o mês com cuidado. No arquivo de 2023 algumas linhas têm outra data (ver `granularidade`): para o mês, use sempre a data inteira, não só a granularidade.
-- **Categorias.** Os valores de `categoria` e `categoria_eixo` são livres e variam entre concessionárias (`Categoria 6`, `Veículo Comercial 3 eixos`, `10`); não há tabela de códigos publicada.
+- **Volume é decimal exato** (`quantidade_veiculos`, `decimal(18,2)`; a fonte grava `13,00`). 40 linhas têm fração (`380570,89`) e 3 são negativas (`-108,00`), como a fonte publica.
+- **`data_trafego` (`mes_ano` na fonte) muda de formato** entre os mensais de 2010 a 2023 (`01/MM/AAAA`), os diários (`dd/mm/aaaa`) e os mensais consolidados (`mm/aaaa`); o lake converte todos para `date` (o mensal consolidado vira o primeiro dia do mês), então a data de um mês inteiro e a de um dia podem ser iguais: use `granularidade` para separá-los. No arquivo de 2023 algumas linhas têm outra data (ver `granularidade`): para o mês, use sempre a data inteira, não só a granularidade.
+- **Categorias.** Os valores de `categoria_veiculo` (`categoria` e `categoria_eixo` na fonte) são livres e variam entre concessionárias (`Categoria 6`, `Veículo Comercial 3 eixos`, `10`); não há tabela de códigos publicada.
 
 ## Exemplos
 
@@ -109,10 +110,9 @@ import polars as pl
 vol = pl.scan_parquet("lake/antt/volume-trafego-praca-pedagio/ano=2024/*.parquet")
 mensal = (
     vol.filter(pl.col("granularidade") == "mes")  # só o arquivo mensal consolidado
-    .with_columns(v=pl.col("volume_total").str.replace(",", ".").cast(pl.Float64))
-    .group_by("concessionaria", "mes_ano")
-    .agg(pl.col("v").sum().alias("veiculos"))
-    .sort("concessionaria", "mes_ano")
+    .group_by("nome_concessionaria", "data_trafego")
+    .agg(pl.col("quantidade_veiculos").sum().alias("veiculos"))
+    .sort("nome_concessionaria", "data_trafego")
     .collect()
 )
 ```

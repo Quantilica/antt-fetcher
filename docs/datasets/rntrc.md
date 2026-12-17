@@ -16,10 +16,10 @@ dataset:
   unidades_de_medida: null
   dados_pessoais:
     - {coluna: "nome_transportador", categoria: "nome (pessoa física no caso de TAC)"}
-    - {coluna: "cpfcnpjtransportador", categoria: "CPF mascarado ou CNPJ"}
-    - {coluna: "cep", categoria: "endereço (CEP)"}
-    - {coluna: "municipio", categoria: "endereço (município)"}
-    - {coluna: "uf", categoria: "endereço (UF)"}
+    - {coluna: "cpf_cnpj_transportador", categoria: "CPF mascarado ou CNPJ"}
+    - {coluna: "cep_formatado", categoria: "endereço (CEP)"}
+    - {coluna: "nome_municipio", categoria: "endereço (município)"}
+    - {coluna: "sigla_uf", categoria: "endereço (UF)"}
     - {coluna: "numero_rntrc", categoria: "identificador do transportador"}
   eras:
     - {desde: "2024-05", mudanca: "o layout passa de 5 para 11 colunas: saem `validade_rntrc` e ficam `nome_transportador`, `numero_rntrc`, `data_primeiro_cadastro` e `situacao_rntrc`; entram `cpfcnpjtransportador`, `categoria_transportador`, `cep`, `municipio`, `uf`, `equiparado` e `data_situacao_rntrc`"}
@@ -53,7 +53,7 @@ Fotografia mensal do Registro Nacional de Transportadores Rodoviários de Cargas
 | Chave | `ano`, `numero_rntrc` |
 | Colunas | 12 |
 | Unidades de medida | — |
-| Dados pessoais | `nome_transportador` (nome (pessoa física no caso de TAC)); `cpfcnpjtransportador` (CPF mascarado ou CNPJ); `cep` (endereço (CEP)); `municipio` (endereço (município)); `uf` (endereço (UF)); `numero_rntrc` (identificador do transportador) |
+| Dados pessoais | `nome_transportador` (nome (pessoa física no caso de TAC)); `cpf_cnpj_transportador` (CPF mascarado ou CNPJ); `cep_formatado` (endereço (CEP)); `nome_municipio` (endereço (município)); `sigla_uf` (endereço (UF)); `numero_rntrc` (identificador do transportador) |
 | Eras | 2024-05: o layout passa de 5 para 11 colunas: saem `validade_rntrc` e ficam `nome_transportador`, `numero_rntrc`, `data_primeiro_cadastro` e `situacao_rntrc`; entram `cpfcnpjtransportador`, `categoria_transportador`, `cep`, `municipio`, `uf`, `equiparado` e `data_situacao_rntrc` |
 | Revisado em | 2026-11-10 |
 | Versão do fetcher | 0.3.2 |
@@ -69,32 +69,34 @@ Fotografia mensal do Registro Nacional de Transportadores Rodoviários de Cargas
 - Unidade de análise: um transportador (`numero_rntrc` é único no arquivo conferido: 1.189.325 distintos em 1.189.325 linhas).
 - Cobertura anunciada pela fonte: agosto de 2020 em diante, mensal. O que chega ao lake: as **71 fotografias mensais** de 08/2020 a 09/2026, cada uma no `ano` do seu mês (veja os cuidados de uso).
 - Layout: 5 colunas (`nome_transportador`, `numero_rntrc`, `data_primeiro_cadastro`, `validade_rntrc`, `situacao_rntrc`) nos 44 arquivos de 08/2020 a 04/2024 e 11 colunas nos 27 de 05/2024 em diante (conferido pelo cabeçalho dos 71 arquivos); o lake tem a união, 12 colunas.
-- Nulos (arquivo de setembro de 2026 inteiro, 1.189.325 linhas; os arquivos até 04/2024 não têm essas colunas): `municipio` e `uf` nulos em 127 linhas; nenhum outro campo nulo. `cep` tem 354 valores de 1 caractere (vazios na prática). 912.543 `ATIVO` e 276.782 `PENDENTE`.
+- Nulos (arquivo de setembro de 2026 inteiro, 1.189.325 linhas; os arquivos até 04/2024 não têm essas colunas): `nome_municipio` e `sigla_uf` nulos em 127 linhas; nenhum outro campo nulo. `cep_formatado` tem 354 valores de 1 caractere (um hífen, vazio na prática). 912.543 `ATIVO` e 276.782 `PENDENTE`.
 
 ## Variáveis
 
-Descrições do dicionário de dados da ANTT ("Dicionário de Dados - RNTRC", cujo cabeçalho ainda traz o texto-modelo "Nome da Base de Dados"). Todos os valores chegam ao lake como texto. A coluna de partição `ano` não está nos arquivos.
+Descrições do dicionário de dados da ANTT ("Dicionário de Dados - RNTRC", cujo cabeçalho ainda traz o texto-modelo "Nome da Base de Dados"). O Parquet é tipado (a tabela deriva do contrato de colunas do dataset). A coluna de partição `ano` não está nos arquivos.
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `nome_transportador` | `nome_transportador` | texto | Nome do transportador | — | todo |
-| `numero_rntrc` | `numero_rntrc` | texto | Número do RNTRC do transportador | 9 dígitos; único no arquivo conferido | todo |
-| `data_primeiro_cadastro` | `data_primeiro_cadastro` | texto | Data em que o transportador efetuou o primeiro cadastro no RNTRC | `dd/mm/aaaa` | todo |
-| `validade_rntrc` | `validade_rntrc` | texto | Data de validade do RNTRC (pelo nome da coluna; não consta do dicionário de 11 colunas conferido) | `dd/mm/aaaa` | até 04/2024 |
-| `situacao_rntrc` | `situacao_rntrc` | texto | Situação do RNTRC (ex.: Ativo, Pendente) | `ATIVO`, `PENDENTE` (conferido) | todo |
-| `cpfcnpjtransportador` | `cpfcnpjtransportador` | texto | Número de inscrição no CPF (anonimizado, segundo o dicionário) ou no CNPJ do transportador | CNPJ completo (`99.999.999/9999-99`) ou CPF mascarado (`999.***.***-99`) | 05/2024 em diante |
-| `categoria_transportador` | `categoria_transportador` | texto | Categoria do transportador | `ETC` Empresa de Transporte Rodoviário de Cargas; `CTC` Cooperativa de Transporte Rodoviário de Cargas; `TAC` Transportador Autônomo de Cargas | 05/2024 em diante |
-| `cep` | `cep` | texto | Código postal | `99999-999` | 05/2024 em diante |
-| `municipio` | `municipio` | texto | Nome do município | — | 05/2024 em diante |
-| `uf` | `uf` | texto | Sigla da unidade federativa | sigla de 2 letras | 05/2024 em diante |
-| `equiparado` | `equiparado` | texto | Transportador ETC com até 3 veículos automotores na frota | `Sim`, `Não` (o dicionário diz `SIM`/`NÃO`) | 05/2024 em diante |
-| `data_situacao_rntrc` | `data_situacao_rntrc` | texto | Data da última atualização da situação no RNTRC | `dd/mm/aaaa` | 05/2024 em diante |
+| `nome_transportador` | `nome_transportador` | texto | Nome do transportador (pessoa física ou razão social), como a fonte grava; nos arquivos até abril de 2024 o nome vem com uma tabulação no início. | — | 2014 a 2026 |
+| `numero_rntrc` | `numero_rntrc` | texto | Número do RNTRC (Registro Nacional de Transportadores Rodoviários de Cargas) do transportador, com 9 dígitos e zeros à esquerda. | — | 2014 a 2026 |
+| `data_primeiro_cadastro` | `data_primeiro_cadastro` | data | Data em que o transportador fez o primeiro cadastro no RNTRC. | — | 2014 a 2026 |
+| `data_validade_rntrc` | `validade_rntrc` | data | Data de validade do RNTRC. Só existe nos arquivos até abril de 2024; nos de maio de 2024 em diante fica nulo. | — | 2020 a 2024 |
+| `situacao_rntrc` | `situacao_rntrc` | texto | Situação do RNTRC (ATIVO, PENDENTE, SUSPENSO e outras). | — | 2014 a 2026 |
+| `cpf_cnpj_transportador` | `cpfcnpjtransportador` | texto | CPF ou CNPJ do transportador, como a fonte publica: o CNPJ completo e formatado (99.999.999/9999-99) e o CPF anonimizado pela fonte (999.***.***-99); alguns valores vêm truncados. Não há remoção da máscara. Só existe nos arquivos de maio de 2024 em diante. | — | 2014 a 2026 |
+| `categoria_transportador` | `categoria_transportador` | texto | Categoria do transportador: ETC (empresa de transporte rodoviário de cargas), CTC (cooperativa de transporte rodoviário de cargas) ou TAC (transportador autônomo de cargas). Só existe nos arquivos de maio de 2024 em diante. | — | 2014 a 2026 |
+| `cep_formatado` | `cep` | texto | CEP do transportador, como a fonte publica, com hífen (99999-999); alguns valores vêm incompletos (02443-   ) ou como um hífen só. Só existe nos arquivos de maio de 2024 em diante. | — | 2014 a 2026 |
+| `nome_municipio` | `municipio` | texto | Nome do município do transportador, em caixa alta, como a fonte grava. Só existe nos arquivos de maio de 2024 em diante. | — | 2014 a 2026 |
+| `sigla_uf` | `uf` | texto | Sigla da unidade da federação do transportador. Só existe nos arquivos de maio de 2024 em diante. | — | 2014 a 2026 |
+| `equiparado` | `equiparado` | lógico | Se o transportador é uma ETC equiparada, isto é, com até 3 veículos automotores na frota (Sim ou Não). Só existe nos arquivos de maio de 2024 em diante. | — | 2014 a 2026 |
+| `data_situacao_rntrc` | `data_situacao_rntrc` | data | Data da última atualização da situação do RNTRC. Só existe nos arquivos de maio de 2024 em diante. | — | 2014 a 2026 |
 
 ## No lake
 
 - Dataset `antt/rntrc`, particionado por `ano`, um Parquet por arquivo de origem (um por mês). O nome do Parquet é `rntrc_<id8>.parquet`, em que `<id8>` são os 8 primeiros caracteres do id do recurso na URL do manifesto (por exemplo `rntrc_c77e6837.parquet` para setembro de 2026).
 - Dataset de fotografia (`SNAPSHOT_DATASETS`): o `ano` vem do período no nome original do recurso na URL do manifesto (`transportadores_rntrc_09_2026.csv` dá 2026), não de uma coluna. Sem manifesto, a conversão falha em vez de inventar o ano.
-- Todas as colunas são texto. Arquivos sem campos entre aspas no início são lidos sem aspas; aspas soltas no dado (`D"AVILA`) são reparadas.
+- O Parquet é tipado pelo contrato de colunas do dataset (`src/antt_fetcher/contratos/rntrc.columns.toml`, lido por `antt_fetcher.lake.contrato`): nomes descritivos em português, datas `date`, quantidades `int32`, valores `decimal` exato, medidas `float64`; códigos e identificadores continuam texto. `numero_rntrc`, `cpf_cnpj_transportador` e `cep_formatado` ficam texto exatamente como a fonte publica (zeros à esquerda, máscara de CNPJ e CPF, hífen do CEP); `equiparado` vira lógico (`Sim`/`Não`).
+- Arquivos sem campos entre aspas no início são lidos sem aspas; aspas soltas no dado (`D"AVILA`) são reparadas.
+- Nomes antes do lake tipado (`schema_version` 2; o lake desta fonte é reconstruído a partir do bruto, sem `--force` por cima do anterior): `cep` → `cep_formatado`, `cpfcnpjtransportador` → `cpf_cnpj_transportador`, `municipio` → `nome_municipio`, `uf` → `sigla_uf`, `validade_rntrc` → `data_validade_rntrc`. Os nomes que não aparecem nesta lista não mudaram de nome (só de tipo).
 - Esquema de referência (`rntrc.schema.json`): 12 colunas, gerado da conversão do cabeçalho e das primeiras linhas dos 71 arquivos (os dois layouts); o arquivo de setembro de 2026 foi convertido inteiro à parte.
 
 ## Cuidados de uso
@@ -103,7 +105,8 @@ Descrições do dicionário de dados da ANTT ("Dicionário de Dados - RNTRC", cu
 - **Meses ausentes e arquivos pequenos.** Faltam no pacote os meses 11/2022, 07/2024 e 02/2025. O recurso de 08/2023 tem só o cabeçalho (85 bytes, nenhuma linha, então não gera Parquet) e o de 07/2022 tem 10 MB, contra 75 a 78 MB nos vizinhos (conteúdo não investigado).
 - **Dado pessoal.** `nome_transportador` é o nome da pessoa física quando a categoria é `TAC`, e o CPF vem mascarado (`999.***.***-99`; 846.664 linhas), mas nome, CEP e município juntos identificam a pessoa. Nove linhas `TAC` têm CNPJ truncado (`99.999.999/999 -`).
 - **Situação `PENDENTE`.** 23% dos registros (276.782) estão pendentes; filtre `situacao_rntrc = "ATIVO"` para transportadores ativos.
-- **Texto do nome.** Há nomes com aspas simples duplicadas (`'' DPS LOGISTICA LTDA ''`).
+- **Texto do nome.** Há nomes com aspas simples duplicadas (`'' DPS LOGISTICA LTDA ''`) e, nos arquivos até abril de 2024, `nome_transportador` começa com uma tabulação; o lake espelha a fonte e não apara o texto.
+- **Documento e CEP com máscara.** `cpf_cnpj_transportador` traz o CNPJ formatado (`99.999.999/9999-99`) e o CPF anonimizado pela fonte (`999.***.***-99`), alguns truncados, e `cep_formatado` traz `99999-999` (alguns incompletos): o contrato não tira máscara, então a coluna não é `cnpj` nem `cep` do glossário (sem máscara e com 14 e 8 posições).
 
 ## Exemplos
 
@@ -115,7 +118,7 @@ import polars as pl
 r = pl.scan_parquet("lake/antt/rntrc/ano=2026/rntrc_c77e6837.parquet")
 resumo = (
     r.filter(pl.col("situacao_rntrc") == "ATIVO")
-    .group_by("categoria_transportador", "uf")
+    .group_by("categoria_transportador", "sigla_uf")
     .agg(pl.len().alias("transportadores"))
     .sort("transportadores", descending=True)
     .collect()

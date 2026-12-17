@@ -13,7 +13,7 @@ dataset:
   granularidade: {espacial: "praça de pedágio (coordenadas, com UF e município)", temporal: "instantâneo; sem série temporal"}
   formato_bruto: "CSV único, Windows-1252, separador ponto e vírgula"
   lake: {estado: convertido, particoes: ["ano"], chave: [], colunas: 13}
-  unidades_de_medida: null
+  unidades_de_medida: {ano_pnv_snv: "ano", quilometro: "km", latitude: "graus", longitude: "graus"}
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-11-10
@@ -45,7 +45,7 @@ Cadastro das praças de pedágio das rodovias federais concedidas, registrado no
 | Partições | `ano` |
 | Chave | — |
 | Colunas | 13 |
-| Unidades de medida | — |
+| Unidades de medida | `ano_pnv_snv`: ano; `quilometro`: km; `latitude`: graus; `longitude`: graus |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-11-10 |
@@ -59,41 +59,42 @@ Cadastro das praças de pedágio das rodovias federais concedidas, registrado no
 ## Conteúdo
 
 - Unidade de análise: uma praça (a combinação concessionária, praça, rodovia, quilômetro e sentido é única nas 289 linhas).
-- Cobertura: instantâneo de 2026-11-03. O campo `ano_do_pnv_snv` vai de 1996 a 2025 e não é o ano do registro.
+- Cobertura: instantâneo de 2026-11-03. O campo `ano_pnv_snv` (`ano_do_pnv_snv` na fonte) vai de 1996 a 2025 e não é o ano do registro.
 - Layout: 13 colunas.
-- Nulos (arquivo inteiro): `data_da_inativacao` nula em 285 das 289 linhas (98,6%); as 4 preenchidas estão em linhas com `situacao = Ativo`, contradizendo o dicionário (inativação com situação inativa).
+- Nulos (arquivo inteiro): `data_hora_inativacao` nula em 285 das 289 linhas (98,6%); as 4 preenchidas estão em linhas com `situacao = Ativo`, contradizendo o dicionário (inativação com situação inativa).
 
 ## Variáveis
 
-Descrições do dicionário de dados da ANTT ("Dicionário de Dados - Dados dos Praças de Pedágio"). Todos os valores chegam ao lake como texto. A coluna de partição `ano` não está nos arquivos.
+Descrições do dicionário de dados da ANTT ("Dicionário de Dados - Dados dos Praças de Pedágio"). O Parquet é tipado (a tabela deriva do contrato de colunas do dataset). A coluna de partição `ano` não está nos arquivos.
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `concessionaria` | `concessionaria` | texto | Nome da concessionária que prestou as informações | — | todo |
-| `praca_de_pedagio` | `praca_de_pedagio` | texto | Nome da praça de pedágio (o dicionário usa `praça_de_pedágio`) | — | todo |
-| `ano_do_pnv_snv` | `ano_do_pnv_snv` | texto | Ano que representa as informações no Plano Nacional de Viação e Sistema Nacional de Viação (versão do mapa da malha, não o ano do registro) | `aaaa`; 1996 a 2025 | todo |
-| `rodovia` | `rodovia` | texto | Rodovia responsável pela concessionária | `BR-116`; também `Saída para BR-153` (valor livre) | todo |
-| `uf` | `uf` | texto | Sigla do estado da rodovia | sigla de 2 letras | todo |
-| `km_m` | `km_m` | texto | Quilômetro mais a metragem. O dicionário dá `317,940`; o arquivo traz ponto decimal (`40.5`) | km | todo |
-| `municipal` | `Município` | texto | Município da localização. A coluna se chama `municipal` no arquivo (o dicionário a chama `Município`) | — | todo |
-| `tipo_de_pista` | `tipo_de_pista` | texto | Tipo da pista onde a praça está localizada | `Principal` (único valor conferido) | todo |
-| `sentido` | `sentido` | texto | Ordem crescente ou decrescente, ou ambas | `Crescente`, `Decrescente`, `Crescente/Decrescente` | todo |
-| `situacao` | `situacao` | texto | Situação atual | `Ativo` (único valor conferido; o dicionário prevê `inativo`) | todo |
-| `data_da_inativacao` | `data_da_inativacao` | texto | Data de registro, caso a situação seja inativo | ISO com fuso (`2026-05-07T00:00:00-03:00`) | todo |
-| `latitude` | `latitude` | texto | Latitude | graus decimais com ponto | todo |
-| `longitude` | `longitude` | texto | Longitude | graus decimais com ponto | todo |
+| `nome_concessionaria` | `concessionaria` | texto | Nome da concessionária que prestou as informações, como a fonte o publica (varia entre arquivos: com ou sem razão social completa, caixa alta ou baixa). | — | 2026 |
+| `nome_praca_pedagio` | `praca_de_pedagio` | texto | Nome da praça de pedágio, como a concessionária o publica; é o mesmo nome da coluna `nome_praca_pedagio` de volume-trafego-praca-pedagio (a grafia pode variar entre os dois conjuntos). | — | 2026 |
+| `ano_pnv_snv` | `ano_do_pnv_snv` | inteiro | Ano que representa as informações no Plano Nacional de Viação e Sistema Nacional de Viação (PNV/SNV): a versão do mapa da malha, não o ano do registro. | ano | 2026 |
+| `rodovia` | `rodovia` | texto | Rodovia responsável pela concessionária, no formato da fonte (por exemplo BR-116; há valores livres, como Acesso para SP-278). | — | 2026 |
+| `sigla_uf` | `uf` | texto | Sigla da unidade da federação da rodovia. | — | 2026 |
+| `quilometro` | `km_m` | número | Quilômetro da praça na rodovia, com a metragem em fração decimal (40.5 é o quilômetro 40,5). | km | 2026 |
+| `nome_municipio` | `municipal` / `Município` | texto | Nome do município onde a praça está localizada. A fonte chama a coluna de `municipal`; o dicionário a chama de Município. | — | 2026 |
+| `tipo_pista` | `tipo_de_pista` | texto | Tipo da pista onde a praça está localizada (por exemplo Principal). | — | 2026 |
+| `sentido` | `sentido` | texto | Sentido de cobrança da praça: Crescente, Decrescente ou Crescente/Decrescente. | — | 2026 |
+| `situacao` | `situacao` | texto | Situação atual da praça (Ativo; o dicionário prevê também inativo). | — | 2026 |
+| `data_hora_inativacao` | `data_da_inativacao` | data e hora | Data de registro da inativação da praça, quando inativa. A fonte grava meia-noite no fuso -03:00 (por exemplo 2026-05-07T00:00:00-03:00); o valor é convertido para UTC (03:00 UTC do mesmo dia). | — | 2026 |
+| `latitude` | `latitude` | número | Latitude da praça, em graus decimais (WGS 84). | graus | 2026 |
+| `longitude` | `longitude` | número | Longitude da praça, em graus decimais (WGS 84). | graus | 2026 |
 
 ## No lake
 
 - Dataset `antt/praca-de-pedagio`, particionado por `ano`, um Parquet (`praca-de-pedagio_<id8>.parquet`, em que `<id8>` são os 8 primeiros caracteres do id do recurso na URL do manifesto).
-- Dataset de fotografia sem período no nome: o `ano` é o do carimbo `@AAAAMMDD` do nome do arquivo (2026), com aviso no log, e não descarta linhas. `ano_do_pnv_snv` não serve de partição.
-- Todas as colunas são texto.
+- Dataset de fotografia sem período no nome: o `ano` é o do carimbo `@AAAAMMDD` do nome do arquivo (2026), com aviso no log, e não descarta linhas. `ano_pnv_snv` (`ano_do_pnv_snv` na fonte) não serve de partição.
+- O Parquet é tipado pelo contrato de colunas do dataset (`src/antt_fetcher/contratos/praca-de-pedagio.columns.toml`, lido por `antt_fetcher.lake.contrato`): nomes descritivos em português, datas `date`, quantidades `int32`, valores `decimal` exato, medidas `float64`; códigos e identificadores continuam texto. A data de inativação traz o fuso `-03:00` e vira `timestamp_utc` (meia-noite de Brasília é 03:00 UTC).
+- Nomes antes do lake tipado (`schema_version` 2; o lake desta fonte é reconstruído a partir do bruto, sem `--force` por cima do anterior): `ano_do_pnv_snv` → `ano_pnv_snv`, `concessionaria` → `nome_concessionaria`, `data_da_inativacao` → `data_hora_inativacao`, `km_m` → `quilometro`, `municipal` → `nome_municipio`, `praca_de_pedagio` → `nome_praca_pedagio`, `tipo_de_pista` → `tipo_pista`, `uf` → `sigla_uf`. Os nomes que não aparecem nesta lista não mudaram de nome (só de tipo).
 - Esquema de referência (`praca-de-pedagio.schema.json`): 13 colunas, gerado da conversão do arquivo inteiro.
 
 ## Cuidados de uso
 
 - **`ano` do lake é o da coleta**, não de uma data do dado; uma nova fotografia cairá em outro `ano` ou substituirá esta, conforme o carimbo.
-- **Inativação em praça ativa.** Quatro praças com `situacao = Ativo` têm `data_da_inativacao` preenchida (2024-07-26, 2026-05-07 e 2026-05-22); a fonte não explica.
+- **Inativação em praça ativa.** Quatro praças com `situacao = Ativo` têm `data_hora_inativacao` preenchida (2024-07-26, 2026-05-07 e 2026-05-22); a fonte não explica.
 - **Rodovia livre.** `rodovia` tem valores como `Saída para BR-153`; não é só `BR-nnn`.
 - **Coluna `municipal`.** O dicionário diz `Município`; o arquivo traz `municipal`.
 
@@ -106,9 +107,9 @@ import polars as pl
 
 p = pl.scan_parquet("lake/antt/praca-de-pedagio/ano=2026/*.parquet")
 resumo = (
-    p.group_by("uf", "concessionaria")
+    p.group_by("sigla_uf", "nome_concessionaria")
     .agg(pl.len().alias("pracas"))
-    .sort("uf", "concessionaria")
+    .sort("sigla_uf", "nome_concessionaria")
     .collect()
 )
 ```

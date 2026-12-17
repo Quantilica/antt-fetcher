@@ -1,107 +1,139 @@
 {
   "fonte": "antt",
   "dataset": "volume-sat",
-  "gerado_em": "2026-11-10T14:54:55+00:00",
+  "gerado_em": "2026-12-17T12:58:27+00:00",
   "particoes": [
     "ano"
   ],
   "colunas": [
     {
-      "nome": "concessionaria",
+      "nome": "nome_concessionaria",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "identificador",
+      "nome": "identificador_equipamento",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
       "nome": "rodovia",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "uf",
+      "nome": "sigla_uf",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "km_m",
+      "nome": "quilometro",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "municipio",
+      "nome": "nome_municipio",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "tipo_de_pista",
+      "nome": "tipo_pista",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
       "nome": "latitude",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
       "nome": "longitude",
       "tipos": [
-        "large_string"
-      ]
+        "double"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "data_de_passagem",
+      "nome": "data_passagem",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "sentido_da_passagem",
+      "nome": "sentido_passagem",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "faixa_da_passagem",
+      "nome": "numero_faixa",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "faixa_de_velocidade",
+      "nome": "faixa_velocidade",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "tipo_de_veiculo",
+      "nome": "tipo_veiculo",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "volume_total",
+      "nome": "quantidade_veiculos",
       "tipos": [
-        "large_string"
-      ]
+        "int32"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     },
     {
       "nome": "granularidade",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022",
+      "periodo_fim": "2026"
     }
   ],
-  "arquivos": 13
+  "arquivos": 149
 }

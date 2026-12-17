@@ -1,7 +1,7 @@
 {
   "fonte": "antt",
   "dataset": "rntrc",
-  "gerado_em": "2026-11-10T15:03:45+00:00",
+  "gerado_em": "2026-12-17T12:58:20+00:00",
   "particoes": [
     "ano"
   ],
@@ -9,75 +9,99 @@
     {
       "nome": "nome_transportador",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
       "nome": "numero_rntrc",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
       "nome": "data_primeiro_cadastro",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "validade_rntrc",
+      "nome": "data_validade_rntrc",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "2020",
+      "periodo_fim": "2024"
     },
     {
       "nome": "situacao_rntrc",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "cpfcnpjtransportador",
+      "nome": "cpf_cnpj_transportador",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
       "nome": "categoria_transportador",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "cep",
+      "nome": "cep_formatado",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "municipio",
+      "nome": "nome_municipio",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
-      "nome": "uf",
+      "nome": "sigla_uf",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
       "nome": "equiparado",
       "tipos": [
-        "large_string"
-      ]
+        "bool"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     },
     {
       "nome": "data_situacao_rntrc",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "2014",
+      "periodo_fim": "2026"
     }
   ],
-  "arquivos": 70
+  "arquivos": 71
 }

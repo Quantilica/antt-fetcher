@@ -52,6 +52,19 @@ quantilica antt sync -o /data/antt
 quantilica antt convert -i /data/antt --lake /data/lake
 ```
 
+## Parquet tipado e contrato de colunas
+
+O Parquet do lake é **tipado** e tem nomes descritivos em português (`concessionaria` → `nome_concessionaria`; `volume_total` → `quantidade_veiculos`; `km_m` → `quilometro`; `uf` → `sigla_uf`). Datas viram `date` (`dd/mm/aaaa`, `aaaa-mm-dd` e `mm/aaaa`, este como o primeiro dia do mês), quantidades viram `int32`, valores viram `decimal` exato, coordenadas e medidas viram `float64` e os indicadores `Sim`/`Não` viram lógicos; códigos e identificadores (número do RNTRC, NCM, placa, IMEI, CNPJ e CEP com a máscara da fonte) continuam texto, exatamente como a fonte os publica.
+
+Cada um dos 12 datasets tem um contrato de colunas, um arquivo `contratos/<dataset_id>.columns.toml` empacotado com o fetcher. Ele é a fonte única de nomes e tipos: diz o nome da coluna no lake, o nome (ou nomes, por era) na fonte, o tipo, o formato da data, o separador decimal, a descrição e a unidade que alimentam a documentação. O conversor o lê por `antt_fetcher.lake.contrato(dataset_id)` e o aplica na escrita; o rodapé do Parquet registra `quantilica.schema_version`, `quantilica.contract.version` e a contagem de valores que viraram nulo por falha de conversão (`quantilica.cast_nulls`).
+
+- Uma coluna do CSV que o contrato não declara **faz a conversão do arquivo falhar**, com o nome da coluna na mensagem: declare-a no contrato (e suba `contract_version`) antes de reconverter.
+- Um valor que não converte para o tipo derruba o arquivo quando passa de 0,1% das linhas; abaixo disso vira nulo e é contado no rodapé.
+- Mudar o contrato (versão ou conteúdo) faz o próximo `convert` reconverter os arquivos, sem `--force`.
+- A coluna `ano` da partição não fica dentro do Parquet; em `vale-pedagio-obrigatorio` ela vem de `Ano de Emissão`. Eras com cabeçalhos diferentes (`categoria` e `categoria_eixo`, os layouts do RNTRC e da RAAF) são uma coluna só, com todos os cabeçalhos em `nome_na_fonte`.
+- Colunas que ficam texto por falta de um formato no motor de tipos: o instante `dd-mm-aaaa hh:mm:ss` do Monitriip (`momento_parada`), a hora do dia (`hora_ocorrencia`, `hora_viagem_programada`, não há tipo de hora) e o quilômetro de `acidentes-rodovias` (`quilometro`), que mistura km com vírgula, estaca `km+metros` e prefixos de letra.
+- CNPJ, CPF e CEP do RNTRC vêm com máscara na fonte e não são desfeitos: as colunas se chamam `cpf_cnpj_transportador` e `cep_formatado`, e não `cnpj` e `cep` (o glossário pede 14 e 8 posições sem máscara).
+
 ## Cobertura do catálogo
 
 O CKAN da ANTT publica 106 pacotes (2026-11-03); o catálogo cobre os 106 mais o
