@@ -1,7 +1,7 @@
 {
   "fonte": "antt",
   "dataset": "monitriip-servico-regular-paradas",
-  "gerado_em": "2026-12-17T12:58:08+00:00",
+  "gerado_em": "2026-12-17T13:52:34+00:00",
   "particoes": [
     "ano"
   ],
@@ -63,9 +63,9 @@
       "periodo_fim": "2025"
     },
     {
-      "nome": "momento_parada",
+      "nome": "data_hora_parada",
       "tipos": [
-        "string"
+        "timestamp[us]"
       ],
       "periodo_inicio": "2018",
       "periodo_fim": "2025"
@@ -105,7 +105,7 @@
     {
       "nome": "hora_viagem_programada",
       "tipos": [
-        "string"
+        "time64[us]"
       ],
       "periodo_inicio": "2018",
       "periodo_fim": "2025"

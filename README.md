@@ -62,7 +62,8 @@ Cada um dos 12 datasets tem um contrato de colunas, um arquivo `contratos/<datas
 - Um valor que não converte para o tipo derruba o arquivo quando passa de 0,1% das linhas; abaixo disso vira nulo e é contado no rodapé.
 - Mudar o contrato (versão ou conteúdo) faz o próximo `convert` reconverter os arquivos, sem `--force`.
 - A coluna `ano` da partição não fica dentro do Parquet; em `vale-pedagio-obrigatorio` ela vem de `Ano de Emissão`. Eras com cabeçalhos diferentes (`categoria` e `categoria_eixo`, os layouts do RNTRC e da RAAF) são uma coluna só, com todos os cabeçalhos em `nome_na_fonte`.
-- Colunas que ficam texto por falta de um formato no motor de tipos: o instante `dd-mm-aaaa hh:mm:ss` do Monitriip (`momento_parada`), a hora do dia (`hora_ocorrencia`, `hora_viagem_programada`, não há tipo de hora) e o quilômetro de `acidentes-rodovias` (`quilometro`), que mistura km com vírgula, estaca `km+metros` e prefixos de letra.
+- O instante do Monitriip (`data_hora_parada`, `dd-mm-aaaa hh:mm:ss`) é `timestamp` e as horas do dia (`hora_ocorrencia`, `hora_viagem_programada`) são `time`. Latitude, longitude e PDOP do Monitriip declaram `separador_decimal = "ambos"`, porque a fonte mistura ponto e vírgula entre arquivos.
+- Única coluna que fica texto por falta de formato: o quilômetro de `acidentes-rodovias` (`quilometro`), que mistura km com vírgula, estaca `km+metros` e prefixos de letra.
 - CNPJ, CPF e CEP do RNTRC vêm com máscara na fonte e não são desfeitos: as colunas se chamam `cpf_cnpj_transportador` e `cep_formatado`, e não `cnpj` e `cep` (o glossário pede 14 e 8 posições sem máscara).
 
 ## Cobertura do catálogo

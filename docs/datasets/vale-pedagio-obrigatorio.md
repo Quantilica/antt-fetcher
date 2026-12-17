@@ -44,7 +44,7 @@ Dados mensais das emissões de Vale-Pedágio Obrigatório (VPO), por categoria d
 | Estado no lake | convertido |
 | Partições | `ano` |
 | Chave | `ano`, `mes`, `categoria_transportador`, `modelo_vpo` |
-| Colunas | 8 |
+| Colunas | 7 |
 | Unidades de medida | `ano`: ano; `mes`: mês; `quantidade_transportadores`: transportadores; `quantidade_veiculos`: veículos; `quantidade_vpos`: VPOs; `valor_vpos`: não informada pela fonte |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |

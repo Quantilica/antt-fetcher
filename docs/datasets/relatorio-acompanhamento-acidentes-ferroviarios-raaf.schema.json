@@ -1,7 +1,7 @@
 {
   "fonte": "antt",
   "dataset": "relatorio-acompanhamento-acidentes-ferroviarios-raaf",
-  "gerado_em": "2026-12-17T12:58:19+00:00",
+  "gerado_em": "2026-12-17T13:52:34+00:00",
   "particoes": [
     "ano"
   ],
@@ -33,7 +33,7 @@
     {
       "nome": "hora_ocorrencia",
       "tipos": [
-        "string"
+        "time64[us]"
       ],
       "periodo_inicio": "2004",
       "periodo_fim": "2026"
