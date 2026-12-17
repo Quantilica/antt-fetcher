@@ -23,6 +23,7 @@ descricao = "Nome da praça de pedágio, como a concessionária o publica; é o 
 nome = "ano_pnv_snv"
 nome_na_fonte = ["ano_do_pnv_snv"]
 tipo = "int32"
+separador_decimal = "."
 descricao = "Ano que representa as informações no Plano Nacional de Viação e Sistema Nacional de Viação (PNV/SNV): a versão do mapa da malha, não o ano do registro."
 
 [[coluna]]

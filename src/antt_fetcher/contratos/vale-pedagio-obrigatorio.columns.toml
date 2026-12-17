@@ -9,6 +9,7 @@ colunas_extras = "erro"
 nome = "ano"
 nome_na_fonte = ["Ano de Emissão"]
 tipo = "int32"
+separador_decimal = "."
 chave_cruzamento = true
 descricao = "Ano de emissão do Vale-Pedágio Obrigatório. É a partição `ano`: a coluna não fica dentro do Parquet."
 
@@ -16,6 +17,7 @@ descricao = "Ano de emissão do Vale-Pedágio Obrigatório. É a partição `ano
 nome = "mes"
 nome_na_fonte = ["Mês de Emissão"]
 tipo = "int32"
+separador_decimal = "."
 chave_cruzamento = true
 descricao = "Mês de emissão do Vale-Pedágio Obrigatório, de 1 a 12 (a fonte não usa zero à esquerda)."
 
