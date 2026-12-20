@@ -453,12 +453,42 @@ def test_json_do_sat_sem_cache_relê_uma_vez_e_refaz_o_cache(
     r2 = converter.convert(raw, lake, datasets=ds)
     assert (r2.converted, r2.skipped, r2.errors) == (0, 2, [])
     assert "_json_pairs" in leituras and "_csv_pairs_cached" in leituras
-    assert json.loads(cache.read_text(encoding="utf-8"))["version"] == 1
+    assert json.loads(cache.read_text(encoding="utf-8"))["version"] == 2
 
     leituras.clear()
     r3 = converter.convert(raw, lake, datasets=ds)
     assert (r3.converted, r3.skipped, r3.errors) == (0, 2, [])
     assert leituras == []
+
+
+def test_cache_versao_1_por_mes_e_ignorado_e_regravado_na_versao_2(
+    tmp_path: Path, leituras: list[str]
+) -> None:
+    """Cache antigo (versao 1, por mes) e descartado ao subir para cobertura por
+    dia (versao 2), sem exigir limpeza manual."""
+    raw, lake = _bruto_sat(tmp_path), tmp_path / "lake"
+    ds = ["volume-sat"]
+    cache = tmp_path / "cache" / "antt" / "volume-sat" / "cobertura-pares.json"
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "csv": {"velho": [["nova_rota_do_oeste", "2025-03"]]},
+                "json": {"velho": [["nova_rota_do_oeste", "2025-03"]]},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    leituras.clear()
+    r = converter.convert(raw, lake, datasets=ds)
+    assert (r.converted, r.skipped, r.errors) == (2, 0, [])
+    assert "_json_pairs" in leituras and "_csv_pairs_cached" in leituras
+    salvo = json.loads(cache.read_text(encoding="utf-8"))
+    assert salvo["version"] == 2
+    pares_csv = next(iter(salvo["csv"].values()))
+    assert pares_csv == [["nova_rota_do_oeste", "2025-03-25"]]
 
 
 def test_json_do_sat_com_csv_diario_novo_recalcula_a_cobertura(

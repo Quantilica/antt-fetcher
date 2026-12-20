@@ -1625,7 +1625,7 @@ def test_volume_sat_json_que_fica_todo_coberto_perde_o_parquet(tmp_path: Path) -
         assert len(_parquets(ds)) == 2  # os dois anos do CSV, nada do JSON
 
 
-# --- cobertura do JSON por (concessionaria, mes) -----------------------------
+# --- cobertura do JSON por (concessionaria, dia) -----------------------------
 def test_volume_sat_csv_diario_so_cobre_os_meses_que_traz(tmp_path: Path) -> None:
     """Um CSV diario que comeca em 2025 nao elimina do JSON as linhas de 2024 da
     mesma concessionaria."""
@@ -1690,17 +1690,115 @@ def test_volume_sat_nomes_com_sa_acento_e_espaco_sao_o_mesmo(tmp_path: Path) -> 
     assert plan["volume-sat@20261103.json"].skip_reason == "gemeo"
 
 
-def test_mes_em_python_e_em_polars_concordam() -> None:
-    from antt_fetcher.lake import _month_expr, _month_of
+def test_volume_sat_dias_do_json_mais_recentes_no_mesmo_mes_entram_no_lake(
+    tmp_path: Path,
+) -> None:
+    """Issue #10: quando o JSON traz dias mais recentes do mesmo mes que o CSV
+    diario ainda nao tem, esses dias entram no lake; nos dias em comum o CSV
+    manda, sem dupla contagem."""
+    raw_dir = _raw(tmp_path, "rodovias")
+    lake = tmp_path / "lake"
+    csv = raw_dir / "volume-sat_trafego-nova-rota-aaaa1111@20261108.csv"
+    csv.write_text(
+        _SAT_CAB
+        + "NOVA ROTA DO OESTE;25/10/2026;10\n"
+        + "NOVA ROTA DO OESTE;27/10/2026;20\n",
+        encoding="utf-8",
+    )
+    (raw_dir / "volume-sat@20261128.json").write_text(
+        _sat_json(
+            (
+                "NOVA ROTA DO OESTE",
+                [
+                    ("2026-10-25", 99),
+                    ("2026-10-27", 20),
+                    ("2026-10-28", 30),
+                    ("2026-10-31", 40),
+                ],
+            )
+        ),
+        encoding="utf-8",
+    )
+    plan = {p.path.name: p for p in converter.inventory(raw_dir.parent)}
+    assert plan["volume-sat@20261128.json"].skip_reason is None
 
-    valores = [
-        "25/03/2025", "5/3/2025", "2025-03-25", "2025-3-5", "03/2025", "3/2025",
-        "2025-03", "13/2025", "31/13/2025", "sem data", "", " 25/03/2025 ",
+    res = converter.convert(raw_dir.parent, lake)
+    assert not res.errors, res.errors
+    ds = lake / "antt" / "volume-sat"
+    assert _partitions(ds) == {"ano=2026": 4}
+    df = pl.concat([pl.read_parquet(f) for f in ds.rglob("*.parquet")], how="diagonal")
+    pares = sorted(
+        zip(df["data_de_passagem"].to_list(), df["volume_total"].to_list(), strict=True)
+    )
+    # 25/10 e 27/10 vieram do CSV (volume 10, nao 99); 28/10 e 31/10 vieram do JSON.
+    assert pares == [
+        ("2026-10-28", "30"),
+        ("2026-10-31", "40"),
+        ("25/10/2026", "10"),
+        ("27/10/2026", "20"),
+    ]
+
+    # Quando chega um CSV diario mais novo cobrindo tambem 28/10 e 31/10,
+    # o JSON fica todo coberto e o Parquet antigo dele sai do lake.
+    csv_novo = raw_dir / "volume-sat_trafego-nova-rota-aaaa1111@20261201.csv"
+    csv_novo.write_text(
+        _SAT_CAB
+        + "NOVA ROTA DO OESTE;25/10/2026;10\n"
+        + "NOVA ROTA DO OESTE;27/10/2026;20\n"
+        + "NOVA ROTA DO OESTE;28/10/2026;30\n"
+        + "NOVA ROTA DO OESTE;31/10/2026;40\n",
+        encoding="utf-8",
+    )
+    plan2 = {p.path.name: p for p in converter.inventory(raw_dir.parent)}
+    assert plan2["volume-sat@20261128.json"].skip_reason == "gemeo"
+    res2 = converter.convert(raw_dir.parent, lake)
+    assert not res2.errors, res2.errors
+    assert _partitions(ds) == {"ano=2026": 4}
+    assert len(_parquets(ds)) == 1
+
+
+def test_volume_sat_json_com_data_mensal_ou_invalida_nao_e_gemeo(
+    tmp_path: Path,
+) -> None:
+    """Registro do JSON sem dia valido (ex.: mm/aaaa ou data inexistente) entra
+    como _UNKNOWN e nunca e descartado como coberto."""
+    raw_dir = _raw(tmp_path, "rodovias")
+    (raw_dir / "volume-sat_trafego-elovias-aaaa1111@20261104.csv").write_text(
+        _SAT_CAB + "ELOVIAS;15/10/2026;7\n", encoding="utf-8"
+    )
+    (raw_dir / "volume-sat@20261103.json").write_text(
+        _sat_json(("ELOVIAS", [("10/2026", 7), ("2026-10-15", 7)])),
+        encoding="utf-8",
+    )
+    plan = {p.path.name: p for p in converter.inventory(raw_dir.parent)}
+    assert plan["volume-sat@20261103.json"].skip_reason is None
+    res = converter.convert(raw_dir.parent, tmp_path / "lake")
+    assert not res.errors, res.errors
+    ds = tmp_path / "lake" / "antt" / "volume-sat"
+    assert _partitions(ds) == {"ano=2026": 2}
+
+
+def test_dia_em_python_e_em_polars_concordam() -> None:
+    from antt_fetcher.lake import _day_expr, _day_of
+
+    valores: list[str | None] = [
+        "25/03/2025", "5/3/2025", "2025-03-25", "2025-3-5",
+        "2025-03-25T10:30:00", "25/03/2025 00:00:00",
+        "29/02/2024", "29/02/2025", "31/04/2025",
+        "03/2025", "3/2025", "2025-03", "13/2025", "31/13/2025",
+        "01/01/0000", "25/03/20250", "2025-03-250",
+        "sem data", "", " 25/03/2025 ", None,
     ]  # fmt: skip
     df = pl.DataFrame({"d": valores})
-    em_polars = df.select(_month_expr("d").alias("m"))["m"].to_list()
-    assert em_polars == [_month_of(v) for v in valores]
-    assert _month_of("25/03/2025") == "2025-03" and _month_of("13/2025") is None
+    em_polars = df.select(_day_expr("d").alias("dia"))["dia"].to_list()
+    esperado = [_day_of(v) if v is not None else None for v in valores]
+    assert em_polars == esperado
+    assert _day_of("25/03/2025") == "2025-03-25"
+    assert _day_of("5/3/2025") == "2025-03-05"
+    assert _day_of("29/02/2024") == "2024-02-29"
+    assert _day_of("29/02/2025") is None
+    assert _day_of("03/2025") is None
+    assert _day_of("2025-03") is None
 
 
 # --- robustez: falha de leitura nao derruba convert nem inventory -------------

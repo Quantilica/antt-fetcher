@@ -7,6 +7,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Corrigido
+
+- Conversão para o lake (`volume-sat`): a cobertura do JSON pelos CSV diários vigentes passa a ser medida por `(concessionária, dia)` em vez de `(concessionária, mês)`. Quando o JSON traz dias mais recentes do mesmo mês que o CSV diário da mesma concessionária ainda não tem, esses dias passam a entrar no Parquet; nos dias em comum o CSV continua prevalecendo, sem dupla contagem. A versão do cache `cobertura-pares.json` sobe de 1 para 2, invalidando automaticamente caches antigos por mês. (#10)
+
 ## [0.5.5] - 2026-12-16
 
 ### Corrigido

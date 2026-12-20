@@ -14,6 +14,7 @@ import zipfile
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import IO, cast
@@ -570,13 +571,12 @@ def _has_data_row_or_doubt(raw_file: Path) -> bool:
         return True
 
 
-# --- Cobertura do JSON pelos CSV diarios (concessionaria, mes) ----------------
-Pair = tuple[str, str]  # (concessionaria normalizada, ``AAAA-MM``)
-_UNKNOWN: Pair = ("", "")  # registro do JSON sem concessionaria ou sem data
+# --- Cobertura do JSON pelos CSV diarios (concessionaria, dia) ----------------
+Pair = tuple[str, str]  # (concessionaria normalizada, ``AAAA-MM-DD``)
+_UNKNOWN: Pair = ("", "")  # registro do JSON sem concessionaria ou sem dia
 
-_DMY = r"^\s*\d{1,2}/(\d{1,2})/(\d{4})"
-_YMD = r"^\s*(\d{4})-(\d{1,2})(?:\D|$)"
-_MY = r"^\s*(\d{1,2})/(\d{4})\s*$"
+_DMY = r"^\s*(\d{1,2})/(\d{1,2})/(\d{4})(?:\D|$)"
+_YMD = r"^\s*(\d{4})-(\d{1,2})-(\d{1,2})(?:\D|$)"
 _SA_SUFFIX = re.compile(r"\bs\s*[./]\s*a\b\.?|\bsa\s*$")
 
 
@@ -589,42 +589,53 @@ def _norm_conc(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
 
 
-def _month_of(value: str) -> str | None:
-    """``AAAA-MM`` de uma data ``dd/mm/aaaa``, ``aaaa-mm-dd`` ou ``mm/aaaa``."""
-    for pattern, order in ((_DMY, "mY"), (_YMD, "Ym"), (_MY, "mY")):
+def _day_of(value: str) -> str | None:
+    """``AAAA-MM-DD`` de uma data ``dd/mm/aaaa`` ou ``aaaa-mm-dd``."""
+    for pattern, order in ((_DMY, "dmY"), (_YMD, "Ymd")):
         if match := re.match(pattern, value):
             parts = dict(zip(order, match.groups(), strict=True))
-            if 1 <= int(parts["m"]) <= 12:
-                return f"{parts['Y']}-{int(parts['m']):02d}"
-            return None
+            try:
+                parsed = date(int(parts["Y"]), int(parts["m"]), int(parts["d"]))
+            except ValueError:
+                return None
+            return parsed.isoformat()
     return None
 
 
-def _month_expr(column: str) -> pl.Expr:
-    """``_month_of`` como expressao do Polars."""
+def _day_expr(column: str) -> pl.Expr:
+    """``_day_of`` como expressao do Polars."""
     value = pl.col(column).cast(pl.String)
     year = pl.coalesce(
-        value.str.extract(_DMY, 2),
+        value.str.extract(_DMY, 3),
         value.str.extract(_YMD, 1),
-        value.str.extract(_MY, 2),
-    )
-    month = pl.coalesce(
-        value.str.extract(_DMY, 1),
-        value.str.extract(_YMD, 2),
-        value.str.extract(_MY, 1),
     ).cast(pl.Int32, strict=False)
+    month = pl.coalesce(
+        value.str.extract(_DMY, 2),
+        value.str.extract(_YMD, 2),
+    ).cast(pl.Int32, strict=False)
+    day = pl.coalesce(
+        value.str.extract(_DMY, 1),
+        value.str.extract(_YMD, 3),
+    ).cast(pl.Int32, strict=False)
+    iso = pl.format(
+        "{}-{}-{}",
+        year.cast(pl.String).str.zfill(4),
+        month.cast(pl.String).str.zfill(2),
+        day.cast(pl.String).str.zfill(2),
+    )
     return (
-        pl.when(month.is_between(1, 12))
-        .then(pl.format("{}-{}", year, month.cast(pl.String).str.zfill(2)))
+        pl.when(year.is_between(1, 9999))
+        .then(iso.str.to_date("%Y-%m-%d", strict=False).dt.to_string("%Y-%m-%d"))
         .otherwise(None)
     )
 
 
 def _json_pairs(json_file: Path, ds_id: str) -> frozenset[Pair]:
-    """Pares (concessionaria, mes) do JSON, lidos linha a linha. Registro sem
-    concessionaria ou sem data entra como ``_UNKNOWN``: nunca esta coberto."""
+    """Pares (concessionaria, dia) do JSON, lidos linha a linha. Registro sem
+    concessionaria ou sem dia valido entra como ``_UNKNOWN``: nunca esta
+    coberto."""
     conc = re.compile(r'"concessionaria"\s*:\s*"((?:[^"\\]|\\.)*)"')
-    date = re.compile(
+    date_re = re.compile(
         r'"(?:' + "|".join(YEAR_COLUMNS[ds_id]) + r')"\s*:\s*"((?:[^"\\]|\\.)*)"'
     )
     found: set[Pair] = set()
@@ -632,10 +643,10 @@ def _json_pairs(json_file: Path, ds_id: str) -> frozenset[Pair]:
         for line in fh:
             if not line.strip():
                 continue
-            c, d = conc.search(line), date.search(line)
-            month = _month_of(json.loads(f'"{d[1]}"')) if d else None
-            if c and month:
-                found.add((_norm_conc(json.loads(f'"{c[1]}"')), month))
+            c, d = conc.search(line), date_re.search(line)
+            day = _day_of(json.loads(f'"{d[1]}"')) if d else None
+            if c and day:
+                found.add((_norm_conc(json.loads(f'"{c[1]}"')), day))
             else:
                 found.add(_UNKNOWN)
     return frozenset(found)
@@ -658,9 +669,9 @@ def _csv_pairs_cached(
             return frozenset()
         distinct = lf.select("concessionaria", date_col).unique().collect()
     return frozenset(
-        (_norm_conc(c), m)
+        (_norm_conc(c), day)
         for c, d in distinct.iter_rows()
-        if c is not None and d is not None and (m := _month_of(d)) is not None
+        if c is not None and d is not None and (day := _day_of(d)) is not None
     )
 
 
@@ -684,7 +695,7 @@ def lake_cache_dir() -> Path:
 
 
 class _PairsCache:
-    """Cache persistente dos pares (concessionaria, mes) por arquivo bruto.
+    """Cache persistente dos pares (concessionaria, dia) por arquivo bruto.
 
     A cobertura do JSON pelos CSV diarios (``_json_coverage``) pede os pares de
     TODOS os CSV diarios vigentes e os do proprio JSON, lidos do arquivo inteiro:
@@ -701,7 +712,7 @@ class _PairsCache:
 
     FILENAME = "cobertura-pares.json"
     # Mudou ``_csv_pairs``/``_json_pairs`` (o que entra nos pares)? Incremente.
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self, ds_id: str, legacy_dataset_dir: Path | None = None) -> None:
         self.path = lake_cache_dir() / "antt" / ds_id / self.FILENAME
@@ -772,7 +783,7 @@ class _PairsCache:
 def _csv_pairs(
     raw_csv: Path, ds_id: str, cache: _PairsCache | None = None
 ) -> frozenset[Pair]:
-    """Pares (concessionaria, mes) que um CSV DIARIO traz, lidos do arquivo inteiro
+    """Pares (concessionaria, dia) que um CSV DIARIO traz, lidos do arquivo inteiro
     (so as duas colunas, em streaming); vazio para o mensal consolidado. Com
     ``cache``, o arquivo so e lido quando o sha256 dele nao esta no cache."""
     if cache is not None:
@@ -1185,8 +1196,8 @@ def _scan_text(
 def _without_pairs(
     lf: pl.LazyFrame, names: list[str], ds_id: str, pairs: frozenset[Pair]
 ) -> pl.LazyFrame:
-    """Tira as linhas cuja (concessionaria normalizada, mes) esta em ``pairs``.
-    Linha sem concessionaria ou sem data valida fica."""
+    """Tira as linhas cuja (concessionaria normalizada, dia) esta em ``pairs``.
+    Linha sem concessionaria ou sem dia valido fica."""
     date_col = next((c for c in YEAR_COLUMNS[ds_id] if c in names), None)
     if "concessionaria" not in names or date_col is None:
         return lf
@@ -1203,16 +1214,16 @@ def _without_pairs(
     covered = pl.DataFrame(
         {
             "_c": [c for c, _ in sorted(pairs)],
-            "_m": [m for _, m in sorted(pairs)],
+            "_d": [d for _, d in sorted(pairs)],
             "_cobertura": [True] * len(pairs),
         }
     )
     return (
         lf.join(mapping.lazy(), on="concessionaria", how="left")
-        .with_columns(_month_expr(date_col).alias("_m"))
-        .join(covered.lazy(), on=["_c", "_m"], how="left")
+        .with_columns(_day_expr(date_col).alias("_d"))
+        .join(covered.lazy(), on=["_c", "_d"], how="left")
         .filter(pl.col("_cobertura").is_null())
-        .drop("_c", "_m", "_cobertura")
+        .drop("_c", "_d", "_cobertura")
     )
 
 
@@ -1603,7 +1614,7 @@ class AnttLakeConverter:
     ) -> tuple[pl.LazyFrame, list[int | None]] | None:
         """Quadro lazy do membro com a coluna ``ano`` e os anos que ele grava;
         ``None`` se nao ha linhas. ``skip_pairs`` sao os pares (concessionaria,
-        mes) que o JSON repete e que ja entram pelo CSV diario: as linhas deles
+        dia) que o JSON repete e que ja entram pelo CSV diario: as linhas deles
         ficam de fora."""
         lf, names = _scan_text(csv_path, ds_id, label)
         if skip_pairs:
