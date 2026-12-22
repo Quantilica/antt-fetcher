@@ -73,8 +73,25 @@ def test_path_for_entry_with_year_quarter(tmp_path: Path) -> None:
 
     path = repo.path_for_entry(entry, last_modified=explicit_date)
 
-    assert "2024-T01" in path.name
+    assert "2024-T1" in path.name
     assert path.name.endswith("@20240331.csv")
+
+
+def test_path_for_entry_with_year_quarter_and_slug(tmp_path: Path) -> None:
+    """Quarter partition omits leading zero and keeps slug suffix."""
+    repo = DataRepository(tmp_path)
+    entry = {
+        "group": "ferrovias",
+        "ext": "csv",
+        "base_id": "carga-ferroviaria",
+        "year": 2024,
+        "quarter": 1,
+        "slug": "sul",
+    }
+
+    path = repo.path_for_entry(entry, last_modified=dt.date(2024, 3, 31))
+
+    assert path.name == "carga-ferroviaria_2024-T1_sul@20240331.csv"
 
 
 def test_path_for_entry_with_year_only(tmp_path: Path) -> None:
