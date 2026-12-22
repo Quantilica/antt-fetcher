@@ -626,10 +626,14 @@ def test_dataset_is_converted_with_names_and_types_of_the_contract(
     [parquet] = _parquets(lake, case.dataset_id)
     assert parquet.parent.name == case.partition
     schema = pq.read_schema(parquet)
-    assert {f.name: str(f.type) for f in schema} == case.schema
-    # Ordem das colunas = ordem do contrato (sem a partição ``ano``).
+    missing = set(json.loads(_footer(parquet).get("quantilica.missing_columns", "[]")))
+    expected_schema = {k: v for k, v in case.schema.items() if k not in missing}
+    assert {f.name: str(f.type) for f in schema} == expected_schema
+    # Ordem das colunas = ordem do contrato (sem a partição ``ano`` e ausentes da era).
     assert schema.names == [
-        f.name for f in contrato(case.dataset_id).fields if f.name not in PARTICAO
+        f.name
+        for f in contrato(case.dataset_id).fields
+        if f.name not in PARTICAO and f.name not in missing
     ]
     for f in schema:
         assert not pa.types.is_large_string(f.type), f.name
@@ -648,9 +652,13 @@ def test_dataset_values_are_parsed(case: Case, tmp_path: Path) -> None:
     [parquet] = _parquets(lake, case.dataset_id)
     table = pq.read_table(parquet)
     assert table.num_rows == len(case.rows)
+    missing = set(json.loads(_footer(parquet).get("quantilica.missing_columns", "[]")))
     first = {name: table.column(name)[0].as_py() for name in table.schema.names}
     for name, expected in case.first_row.items():
-        assert first[name] == expected, name
+        if name in missing:
+            assert name not in first
+        else:
+            assert first[name] == expected, name
 
 
 @pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
@@ -689,7 +697,9 @@ def test_raw_header_with_accents_and_other_case_still_matches(
 
     assert result.errors == []
     [parquet] = _parquets(lake, case.dataset_id)
-    assert {f.name: str(f.type) for f in pq.read_schema(parquet)} == case.schema
+    missing = set(json.loads(_footer(parquet).get("quantilica.missing_columns", "[]")))
+    expected_schema = {k: v for k, v in case.schema.items() if k not in missing}
+    assert {f.name: str(f.type) for f in pq.read_schema(parquet)} == expected_schema
 
 
 # --- valores, eras e casos de cada dataset -------------------------------------------
@@ -742,7 +752,7 @@ def test_acidentes_without_pista_column_and_odd_km_stay_text(tmp_path: Path) -> 
         "Colisão;1;0;-1;0;0;0;0;0;0;0;0;0;0;0;0\n"
     )
     [row] = _rows(tmp_path, case, csv=csv)
-    assert row["tipo_pista"] is None
+    assert "tipo_pista" not in row
     assert row["numero_ocorrencia"] == "3198*"
     assert row["quilometro"] == "a101,21"
     assert row["quantidade_caminhoes"] == -1  # negativo da fonte, mantido
@@ -758,8 +768,8 @@ def test_rntrc_old_era_has_validity_and_no_address_columns(tmp_path: Path) -> No
     [row] = _rows(tmp_path, case, csv=csv)
     assert row["nome_transportador"] == "\tCLAUDINO ZILIOTTO"  # espelha a fonte
     assert row["data_validade_rntrc"] == date(2023, 8, 30)
-    assert row["cpf_cnpj_transportador"] is None
-    assert row["equiparado"] is None
+    assert "cpf_cnpj_transportador" not in row
+    assert "equiparado" not in row
 
 
 def test_rntrc_flag_and_masks(tmp_path: Path) -> None:
@@ -797,8 +807,8 @@ def test_raaf_index_table_has_only_three_columns(tmp_path: Path) -> None:
     [row] = pq.read_table(parquet).to_pylist()
     assert row["sigla_concessionaria"] == "EFC"
     assert row["indice_acidentes_por_milhao_trem_km"] == 7.4341957894177515
-    assert row["data_ocorrencia"] is None
-    assert row["acidente_grave"] is None
+    assert "data_ocorrencia" not in row
+    assert "acidente_grave" not in row
 
 
 def test_raaf_second_row_empty_values_and_dirty_flag(tmp_path: Path) -> None:
