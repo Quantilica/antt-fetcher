@@ -89,7 +89,15 @@ markers = ["network: acessa a rede (excluido por padrao; use -m network)"]
 line-length = 88
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "C901", "PLR0915", "PLR0912", "PLR0913"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.pylint]
+max-args = 8
+max-branches = 20
+max-statements = 80
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/antt_fetcher"]
@@ -101,6 +109,15 @@ build-backend = "hatchling.build"
 [tool.ruff.lint.per-file-ignores]
 # títulos de pacotes do CKAN são literais longos
 "src/antt_fetcher/catalog_*.py" = ["E501"]
+# >>> teto de complexidade (gerado por infra/ruff_teto.py; não editar à mão)
+# Lista congelada em 23/12/2026: cada arquivo abaixo já violava, nesse dia, a(s) regra(s)
+# listada(s); os limites estão em [lint.mccabe] e [lint.pylint]. A lista só pode diminuir:
+# ao dividir a função, tire a regra do arquivo (ou rode `python infra/ruff_teto.py --apply`
+# de novo). Arquivo novo não entra: se violar, divida a função.
+"src/antt_fetcher/discover.py" = ["C901"]
+"src/antt_fetcher/lake.py" = ["C901", "PLR0912", "PLR0913"]
+"src/antt_fetcher/plugin.py" = ["PLR0913"]
+# <<< teto de complexidade
 
 [tool.pyright]
 typeCheckingMode = "basic"
