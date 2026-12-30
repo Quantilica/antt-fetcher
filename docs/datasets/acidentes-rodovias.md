@@ -121,7 +121,9 @@ Ocorrências e mortos por ano e concessionária-arquivo (a coluna de concession�
 ```python
 import polars as pl
 
-ac = pl.scan_parquet("lake/antt/acidentes-rodovias/ano=*/*.parquet", include_file_paths="arquivo")
+ac = pl.scan_parquet(
+    "lake/antt/acidentes-rodovias/ano=*/*.parquet", include_file_paths="arquivo"
+)
 resumo = (
     ac.group_by("arquivo")
     .agg(

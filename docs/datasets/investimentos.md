@@ -92,7 +92,9 @@ Investimento total por ano:
 ```python
 import polars as pl
 
-i = pl.scan_parquet("lake/antt/investimentos/ano=*/*.parquet", include_file_paths="arquivo")
+i = pl.scan_parquet(
+    "lake/antt/investimentos/ano=*/*.parquet", include_file_paths="arquivo"
+)
 total = (
     i.with_columns(ano=pl.col("arquivo").str.extract(r"ano=(\d{4})").cast(pl.Int32))
     .group_by("ano")

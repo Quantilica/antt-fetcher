@@ -98,7 +98,9 @@ Valor total de VPOs por mês (unidade conforme a fonte, não confirmada):
 ```python
 import polars as pl
 
-v = pl.scan_parquet("lake/antt/vale-pedagio-obrigatorio/ano=*/*.parquet", include_file_paths="arquivo")
+v = pl.scan_parquet(
+    "lake/antt/vale-pedagio-obrigatorio/ano=*/*.parquet", include_file_paths="arquivo"
+)
 mensal = (
     v.with_columns(ano=pl.col("arquivo").str.extract(r"ano=(\d{4})").cast(pl.Int32))
     .group_by("ano", "mes")
