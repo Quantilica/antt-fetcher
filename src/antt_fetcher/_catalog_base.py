@@ -5,24 +5,17 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
+from quantilica.core import catalog
+from quantilica.core.catalog import GroupInfo as GroupInfo
+
 Tier = Literal["r1", "listed"]
 
 
 @dataclass(frozen=True)
-class DatasetEntry:
+class DatasetEntry(catalog.DatasetEntry):
     """Represents a single dataset entry to be downloaded."""
 
-    id: str
-    base_id: str
-    name: str
-    url: str
-    ext: str
-    group: str
     source: str = "antt"
-    year: int | None = None
-    quarter: int | None = None
-    month: int | None = None
-    slug: str | None = None
     # Validadores do recurso no CKAN (tamanho em bytes e last_modified ISO, UTC):
     # permitem o ``check`` sem um HEAD por entrada. Não entram no caminho local.
     remote_size: int | None = None
@@ -30,25 +23,6 @@ class DatasetEntry:
     # Identificador estavel do recurso, so em pacotes com varios recursos: entra
     # no nome do arquivo para recursos distintos nao compartilharem o mesmo nome.
     resource_key: str | None = None
-
-    def to_dict(self) -> dict[str, Any]:
-        """Convert entry to dict."""
-        return asdict(self)
-
-
-@dataclass(frozen=True)
-class GroupInfo:
-    """Represents a logical group of dataset entries."""
-
-    name: str
-    entries: list[DatasetEntry]
-
-    def to_dict(self) -> dict[str, Any]:
-        """Convert group to dict."""
-        return {
-            "name": self.name,
-            "entries": [e.to_dict() for e in self.entries],
-        }
 
 
 @dataclass(frozen=True)

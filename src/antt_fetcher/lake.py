@@ -15,8 +15,7 @@ from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from datetime import date
-from functools import cache, lru_cache
-from importlib import resources
+from functools import lru_cache
 from pathlib import Path
 from typing import IO, cast
 from urllib.parse import urlsplit
@@ -29,6 +28,7 @@ try:
         output_id,
         sha256_file,
     )
+    from quantilica.analytics.lake_comum import load_packaged_contract, one_line
     from quantilica.analytics.schema import DataContract
     from quantilica.core.exceptions import StorageError
     from quantilica.core.lake import (
@@ -71,12 +71,9 @@ DATASETS = [
 
 
 CONTRACTS_PACKAGE = "antt_fetcher"
-CONTRACTS_DIR = "contratos"
-CONTRACT_SUFFIX = ".columns.toml"
 CONVERTER_TAG = f"antt-fetcher {__version__}"
 
 
-@cache
 def contrato(dataset_id: str) -> DataContract:
     """Contrato de colunas empacotado de ``dataset_id`` (em cache).
 
@@ -87,27 +84,11 @@ def contrato(dataset_id: str) -> DataContract:
         FileNotFoundError: O dataset não tem contrato empacotado.
         ContratoInvalido: O contrato quebra as regras de um contrato tipado.
     """
-    resource = (
-        resources.files(CONTRACTS_PACKAGE)
-        / CONTRACTS_DIR
-        / f"{dataset_id}{CONTRACT_SUFFIX}"
-    )
-    if not resource.is_file():
-        raise FileNotFoundError(
-            f"sem contrato de colunas empacotado para {dataset_id!r}"
-        )
-    return DataContract.from_toml(resource.read_text(encoding="utf-8"))
+    return load_packaged_contract(CONTRACTS_PACKAGE, dataset_id)
 
 
-def _one_line(exc: BaseException, limit: int = 900) -> str:
-    """A mensagem de erro em uma linha, para a falha de cast manter coluna e exemplos.
-
-    O motor lista as colunas nas linhas depois da primeira; ficar só com a primeira
-    esconderia qual coluna quebrou.
-    """
-    parts = [line.strip() for line in str(exc).splitlines() if line.strip()]
-    text = " ".join(parts) if parts else repr(exc)
-    return text if len(text) <= limit else text[: limit - 1] + "…"
+#: Corte, em caracteres, da mensagem de erro no relatório da conversão.
+ERROR_LIMIT = 900
 
 
 def _norm_col(col_name: str) -> str:
@@ -1558,7 +1539,9 @@ class AnttLakeConverter:
                 _purge_json_parquets(dataset_dir, base, None, others)
                 return
         except Exception as exc:
-            res.errors.append(f"Erro ao ler {raw_file.name}: {_one_line(exc)}")
+            res.errors.append(
+                f"Erro ao ler {raw_file.name}: {one_line(exc, ERROR_LIMIT)}"
+            )
             return
         if not force and (saidas := _saidas_em_dia(writer, raw_file, ds_id)):
             if _chaves_das_saidas(saidas) == {key}:
@@ -1621,7 +1604,7 @@ class AnttLakeConverter:
                     limpo = False
                     res.errors.append(
                         f"Erro ao converter {label} em {raw_file.name}: "
-                        f"{_one_line(exc)}"
+                        f"{one_line(exc, ERROR_LIMIT)}"
                     )
                     continue
                 escrever.append(name)
@@ -1657,7 +1640,8 @@ class AnttLakeConverter:
                     after_write()
             except Exception as exc:
                 res.errors.append(
-                    f"Erro ao converter {label} em {raw_file.name}: {_one_line(exc)}"
+                    f"Erro ao converter {label} em {raw_file.name}: "
+                    f"{one_line(exc, ERROR_LIMIT)}"
                 )
 
     @staticmethod

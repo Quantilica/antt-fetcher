@@ -19,6 +19,7 @@ from quantilica.cli.sdk import (
 )
 from quantilica.cli.ui import get_console
 from quantilica.core.http import HttpClient
+from quantilica.core.lazy_convert import lazy_lake_convert
 from quantilica.core.manifests import manifest_sidecar_path
 from quantilica.core.registry import FetcherInfo
 from quantilica.core.storage import expected_format_for_path
@@ -496,22 +497,11 @@ for _info in fetcher.app.registered_commands:
         _info.callback = _tolerar_falha_de_descoberta(_info.callback)
 
 
-def convert(
-    input_dir: Path,
-    lake_dir: Path,
-    *,
-    dataset: list[str] | None = None,
-    force: bool = False,
-) -> Any:
-    """Converte arquivos brutos de antt para o lake Hive (Parquet)."""
-    try:
-        from antt_fetcher import lake
-    except ImportError as exc:
-        raise ImportError(
-            "Conversão para o lake requer o extra 'analysis'. "
-            "Instale com: quantilica install antt --extra analysis"
-        ) from exc
-    return lake.converter.convert(input_dir, lake_dir, datasets=dataset, force=force)
+convert = lazy_lake_convert(
+    "antt_fetcher",
+    install_name="antt",
+    doc="Converte arquivos brutos de antt para o lake Hive (Parquet).",
+)
 
 
 # O conversor escolhe a versão vigente pelo recurso do manifesto, não pelo nome:
