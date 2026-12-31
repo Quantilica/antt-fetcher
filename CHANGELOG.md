@@ -7,6 +7,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Removido
+
+- Auxiliares de catálogo sem chamador no módulo interno `_catalog_base` (`static_dataset` e `annual_datasets`). O catálogo não muda.
+
 ## [0.6.0] - 2026-12-22
 
 ### Adicionado
