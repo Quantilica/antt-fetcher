@@ -94,7 +94,7 @@ def leituras(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
     monkeypatch.setattr(zipfile, "ZipFile", espia("zipfile", zipfile.ZipFile))
     for nome in (
         "_member_as_text",
-        "_csv_member_names",
+        "membros_csv",
         "_scan_text",
         "_json_pairs",
         "_csv_pairs_cached",
@@ -110,7 +110,7 @@ def leituras(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
 def _so_lista_zip(leituras: list[str]) -> None:
     """Nada alem de ler o diretorio central do ZIP de nome antigo (o rotulo do
     membro pode mandar no conjunto): sem extrair, varrer nem ler CSV/JSON."""
-    assert set(leituras) <= {"_csv_member_names", "zipfile"} | {
+    assert set(leituras) <= {"membros_csv", "zipfile"} | {
         v
         for v in leituras
         if v.startswith(("open:", "io.open:")) and v.endswith(".zip")

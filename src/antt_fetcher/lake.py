@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import codecs
 import hashlib
 import json
 import logging
@@ -12,12 +11,12 @@ import tempfile
 import unicodedata
 import zipfile
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from typing import IO, cast
+from typing import cast
 from urllib.parse import urlsplit
 
 try:
@@ -28,7 +27,13 @@ try:
         output_id,
         sha256_file,
     )
-    from quantilica.analytics.lake_comum import load_packaged_contract, one_line
+    from quantilica.analytics.lake_comum import (
+        load_packaged_contract,
+        membro_em_utf8,
+        membros_csv,
+        nome_simples,
+        one_line,
+    )
     from quantilica.analytics.schema import DataContract
     from quantilica.core.exceptions import StorageError
     from quantilica.core.lake import (
@@ -54,6 +59,8 @@ from antt_fetcher.catalog import CATALOG  # noqa: E402
 logger = logging.getLogger(__name__)
 
 SOURCE_ID = "antt"
+# Codificacoes do CSV, na ordem: UTF-8 (com ou sem BOM) e, se nao for, Windows-1252.
+_ENCODINGS = ("utf-8-sig", "cp1252")
 DATASETS = [
     "volume-trafego-praca-pedagio",
     "acidentes-rodovias",
@@ -91,100 +98,8 @@ def contrato(dataset_id: str) -> DataContract:
 ERROR_LIMIT = 900
 
 
-def _norm_col(col_name: str) -> str:
-    cleaned = col_name.strip()
-    s = unicodedata.normalize("NFKD", cleaned)
-    s = s.encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")
-
-
 # --- Leitura em streaming ---------------------------------------------------
-_CHUNK = 1 << 20
 _PEEK = 1 << 16  # bloco da espiada no comeco de um CSV (``_csv_has_data_row``)
-_UTF8 = "utf-8-sig"
-_LEGACY = "cp1252"
-
-
-def _c1_passthrough(err: UnicodeError) -> tuple[str, int]:
-    """Bytes indefinidos no cp1252 viram o controle C1 de mesmo codigo (sem perda
-    e sem U+FFFD). Outros erros continuam erros."""
-    # ``codecs.register_error`` entrega ``UnicodeError``; aqui so chega
-    # ``UnicodeDecodeError`` (o handler e do decodificador).
-    assert isinstance(err, UnicodeDecodeError)
-    # O decodificador cp1252 do Python reporta o erro com encoding "charmap".
-    if err.encoding.lower().replace("-", "").replace("_", "") not in (
-        "cp1252",
-        "charmap",
-    ):
-        raise err
-    return "".join(chr(b) for b in err.object[err.start : err.end]), err.end
-
-
-codecs.register_error("quantilica_c1", _c1_passthrough)
-
-
-def _transcode(
-    opener: Callable[[], AbstractContextManager[IO[bytes]]], dest: Path, encoding: str
-) -> None:
-    decoder = codecs.getincrementaldecoder(encoding)(errors="quantilica_c1")
-    with opener() as source, open(dest, "w", encoding="utf-8", newline="") as out:
-        while chunk := source.read(_CHUNK):
-            out.write(decoder.decode(chunk))
-        out.write(decoder.decode(b"", final=True))
-
-
-def _transcode_to_utf8(
-    opener: Callable[[], AbstractContextManager[IO[bytes]]], dest: Path
-) -> str:
-    """Copia o arquivo para ``dest`` em UTF-8, em blocos (memoria constante).
-
-    Encoding explicito: UTF-8 (com ou sem BOM) estrito; se o arquivo nao for UTF-8
-    valido, cp1252 (Windows-1252). Nunca ``errors="replace"``. Devolve o encoding
-    usado.
-    """
-    try:
-        _transcode(opener, dest, _UTF8)
-        return _UTF8
-    except UnicodeDecodeError:
-        _transcode(opener, dest, _LEGACY)
-        return _LEGACY
-
-
-def _csv_member_names(path: Path) -> list[str] | None:
-    """Nomes dos CSVs do ZIP; ``None`` quando ``path`` nao e um ZIP."""
-    with open(path, "rb") as f:
-        if not f.read(4).startswith(b"PK"):
-            return None
-    with zipfile.ZipFile(path) as zf:
-        return [
-            i.filename
-            for i in zf.infolist()
-            if not i.is_dir() and i.filename.lower().endswith(".csv")
-        ]
-
-
-@contextmanager
-def _member_as_utf8(path: Path, name: str | None) -> Iterator[Path]:
-    """CSV de um membro (ou do proprio arquivo) em UTF-8 num diretorio temporario.
-
-    ``QUANTILICA_LAKE_SCRATCH`` move o temporario para outro disco.
-    """
-
-    @contextmanager
-    def opener() -> Iterator[IO[bytes]]:
-        if name is None:
-            with open(path, "rb") as fh:
-                yield fh
-        else:
-            with zipfile.ZipFile(path) as zf, zf.open(name) as fh:
-                yield fh
-
-    with tempfile.TemporaryDirectory(
-        dir=os.environ.get("QUANTILICA_LAKE_SCRATCH") or None
-    ) as tmp:
-        dest = Path(tmp) / "membro.csv"
-        _transcode_to_utf8(opener, dest)
-        yield dest
 
 
 @contextmanager
@@ -194,7 +109,7 @@ def _member_as_text(path: Path, name: str | None) -> Iterator[Path]:
         with _json_as_ndjson(path) as ndjson:
             yield ndjson
     else:
-        with _member_as_utf8(path, name) as csv_path:
+        with membro_em_utf8(path, name, _ENCODINGS) as csv_path:
             yield csv_path
 
 
@@ -324,7 +239,7 @@ def _repair_stray_quotes(csv_path: Path, sep: str) -> tuple[int, bool]:
 def _is_headerless(first_line: str, sep: str, header: tuple[str, ...]) -> bool:
     """A primeira linha tem o numero de campos do cabecalho mas nao os nomes."""
     fields = [f.strip().strip('"') for f in first_line.split(sep)]
-    return len(fields) == len(header) and _norm_col(fields[0]) != header[0]
+    return len(fields) == len(header) and nome_simples(fields[0]) != header[0]
 
 
 # Colunas com data/ano do registro, em ordem de preferencia, por conjunto. A
@@ -1214,8 +1129,8 @@ def _scan_text(
                 quote_char='"' if quoted else None,
             )
     columns = lf.collect_schema().names()
-    lf = lf.rename({c: _norm_col(c) for c in columns})
-    return lf, [_norm_col(c) for c in columns]
+    lf = lf.rename({c: nome_simples(c) for c in columns})
+    return lf, [nome_simples(c) for c in columns]
 
 
 def _without_pairs(
@@ -1329,7 +1244,7 @@ class AnttLakeConverter:
                 plan.append(Planned(raw_file, skip_reason="superado"))
                 continue
             try:
-                names = _csv_member_names(raw_file)
+                names = membros_csv(raw_file)
             except (OSError, zipfile.BadZipFile):
                 names = None
             suffix = raw_file.suffix.lower()
@@ -1473,7 +1388,7 @@ class AnttLakeConverter:
                 continue
 
             try:
-                names = _csv_member_names(raw_file)
+                names = membros_csv(raw_file)
             except (OSError, zipfile.BadZipFile) as exc:
                 res.errors.append(f"ANTT {raw_file.name}: ZIP ilegivel: {exc}")
                 continue
