@@ -15,6 +15,7 @@ pytest.importorskip("quantilica.analytics.lake")
 
 import pyarrow as pa  # noqa: E402
 import pyarrow.parquet as pq  # noqa: E402
+from lake_modulos import remendar  # noqa: E402
 from quantilica.analytics.lake import check_dataset  # noqa: E402
 from quantilica.analytics.lake_nomes import (  # noqa: E402
     nome_conforma,
@@ -1021,6 +1022,6 @@ def test_second_run_skips_and_edited_contract_reconverts(
         .to_toml()
         .replace("contract_version = 2", "contract_version = 3")
     )
-    monkeypatch.setattr("antt_fetcher.lake.contrato", lambda _id: edited)
+    remendar(monkeypatch, "contrato", lambda _id: edited)
     redone = converter.convert(raw, lake, datasets=[case.dataset_id])
     assert (redone.converted, redone.skipped, redone.errors) == (1, 0, [])
