@@ -12,6 +12,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 import quantilica.core.manifests as manifests_mod
+from lake_modulos import remendar
 from quantilica.analytics.lake import LakeWriter
 
 import antt_fetcher.lake as lake_mod
@@ -99,7 +100,7 @@ def leituras(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
         "_json_pairs",
         "_csv_pairs_cached",
     ):
-        monkeypatch.setattr(lake_mod, nome, espia(nome, getattr(lake_mod, nome)))
+        remendar(monkeypatch, nome, espia(nome, getattr(lake_mod, nome)))
     monkeypatch.setattr(pl, "scan_csv", espia("scan_csv", pl.scan_csv))
     monkeypatch.setattr(
         manifests_mod, "sha256_file", espia("hash", manifests_mod.sha256_file)

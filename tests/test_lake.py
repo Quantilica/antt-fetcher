@@ -9,6 +9,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from lake_modulos import remendar
 from quantilica.analytics.lake import check_dataset
 
 from antt_fetcher.lake import converter
@@ -522,7 +523,7 @@ def _bytes_lidos_no_inventario(
 ):
     import builtins
 
-    from antt_fetcher import lake
+    from antt_fetcher import lake, lake_espiada
 
     raw_dir = _raw(tmp_path, "cargas")
     (raw_dir / "rntrc@20261001.csv").write_bytes(conteudo)
@@ -535,7 +536,7 @@ def _bytes_lidos_no_inventario(
             return _LeituraContada(fh, lidos)
         return fh
 
-    monkeypatch.setattr(lake, "open", espiao, raising=False)
+    monkeypatch.setattr(lake_espiada, "open", espiao, raising=False)
     (plan,) = converter.inventory(raw_dir.parent)
     return plan, sum(lidos), lake._PEEK
 
@@ -588,7 +589,6 @@ def test_inventory_csv_com_aspas_bem_formadas_no_cabecalho_segue_vazio(
 def test_inventory_arquivo_ilegivel_nao_derruba_o_inventario(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from antt_fetcher import lake
 
     raw_dir = _raw(tmp_path, "cargas")
     (raw_dir / "rntrc@20261001.csv").write_bytes(_CAB_RNTRC.encode())
@@ -597,7 +597,7 @@ def test_inventory_arquivo_ilegivel_nao_derruba_o_inventario(
     def falha(_path):
         raise PermissionError("sem acesso")
 
-    monkeypatch.setattr(lake, "_csv_has_data_row", falha)
+    remendar(monkeypatch, "_csv_has_data_row", falha)
     plan = {p.path.name: p for p in converter.inventory(raw_dir.parent)}
     # Na duvida, o comportamento antigo: planejado, a conversao relata o erro.
     assert plan["rntrc@20261001.csv"].dataset == "rntrc"
@@ -1855,7 +1855,6 @@ def test_json_sem_chave_de_concessionaria_nao_e_gemeo(tmp_path: Path) -> None:
 def test_cobertura_ilegivel_vai_para_errors_e_inventory_segue(
     tmp_path: Path, monkeypatch
 ) -> None:
-    import antt_fetcher.lake as lake
 
     raw_dir = _raw(tmp_path, "rodovias")
     (raw_dir / "volume-sat_trafego-elovias-aaaa1111@20261104.csv").write_text(
@@ -1868,7 +1867,7 @@ def test_cobertura_ilegivel_vai_para_errors_e_inventory_segue(
     def falha(_path, _ds):
         raise ValueError("csv ilegivel")
 
-    monkeypatch.setattr(lake, "_csv_pairs", falha)
+    remendar(monkeypatch, "_csv_pairs", falha)
     plan = {p.path.name: p for p in converter.inventory(raw_dir.parent)}
     assert plan["volume-sat@20261103.json"].skip_reason is None
     res = converter.convert(raw_dir.parent, tmp_path / "lake")
@@ -1878,7 +1877,6 @@ def test_cobertura_ilegivel_vai_para_errors_e_inventory_segue(
 
 
 def test_hash_ilegivel_nao_derruba_a_selecao(tmp_path: Path, monkeypatch) -> None:
-    import antt_fetcher.lake as lake
 
     raw_dir = _raw(tmp_path, "rodovias")
     for nome in (
@@ -1890,7 +1888,7 @@ def test_hash_ilegivel_nao_derruba_a_selecao(tmp_path: Path, monkeypatch) -> Non
     def falha(_path):
         raise OSError("sem permissao")
 
-    monkeypatch.setattr(lake, "sha256_file", falha)
+    remendar(monkeypatch, "sha256_file", falha)
     plan = converter.inventory(raw_dir.parent)
     assert all(p.skip_reason is None for p in plan)  # sem hash, nao ha gemeo
 
