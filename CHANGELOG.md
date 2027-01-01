@@ -5,6 +5,14 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Alterado
+
+- **`sync --dry-run` e `pipeline --dry-run` passam a sair com erro quando a listagem da fonte falha, no todo ou em parte.** O resumo (e o `--summary-json`) conta e lista as falhas, com `status` `failed`. Antes, a falha parcial terminava com código 0. O `sync`, o `check` e o `list` mantêm os códigos de saída, os itens baixados e os pedidos à fonte.
+- A linha de log de falha de descoberta passa a ser escrita pela `quantilica-cli` e começa por `antt:` (antes, `ANTT:`); o `list` deixa de escrevê-la.
+- A coleta de falhas de descoberta passa a usar o gancho do host; o plugin exige `quantilica-cli>=0.39.0` (com uma versão anterior à 0.38.1, que não tem o gancho, o host avisa da falha ao carregar o plugin e o comando deste coletor não aparece).
+
 ## [0.6.2] - 2027-01-01
 
 ### Alterado

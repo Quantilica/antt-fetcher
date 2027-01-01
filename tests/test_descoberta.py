@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from quantilica.cli import discovery
 from quantilica.cli.sdk import FetcherApp
 from typer.testing import CliRunner
 
@@ -60,7 +61,7 @@ def ckan_falso(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         "pick_package_resources",
         lambda self, package, prefer=("CSV", "JSON", "ZIP"): package["resources"],
     )
-    fetcher._falhas_descoberta.clear()
+    fetcher.discovery.pending.clear()
     return estado
 
 
@@ -111,8 +112,8 @@ def test_falha_nao_vai_para_o_cache(ckan_falso: dict[str, Any]) -> None:
 
 
 def test_falha_vai_ao_log_em_error(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.ERROR, logger="antt_fetcher"):
-        fetcher.listar_grupo("rodovias")
+    with caplog.at_level(logging.ERROR):
+        discovery.list_group(fetcher, "rodovias", tolerant=False)
     mensagens = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
     assert any("pacote-fora" in m and "503" in m for m in mensagens)
     assert any("grupo rodovias" in m for m in mensagens)
@@ -152,7 +153,7 @@ def test_falha_so_vale_para_o_grupo_pedido(
     ckan_falso["fora"] = {"outro"}  # o CKAN volta; ``cargas`` é sadio
     catalog._CACHE.clear()
     catalog._FAILURES.clear()
-    fetcher._falhas_descoberta.clear()
+    fetcher.discovery.pending.clear()
     res, resumo = _sync(tmp_path, "cargas")
     assert res.exit_code == 0
     assert resumo is not None and resumo["errors"] == []
@@ -179,17 +180,18 @@ def test_grupos_vazios_por_desenho() -> None:
 
 
 def test_falha_nao_vaza_para_o_download_seguinte(tmp_path: Path) -> None:
-    fetcher.listar_grupo("rodovias")
-    assert fetcher._falhas_descoberta
-    fetcher.download_datasets([], tmp_path)
-    assert fetcher._falhas_descoberta == {}
-    assert fetcher.download_datasets([], tmp_path) == (0, 0, [])
+    discovery.list_group(fetcher, "rodovias", tolerant=False)
+    assert fetcher.discovery.pending
+    assert discovery.take_errors(fetcher)
+    assert fetcher.discovery.pending == {}
+    assert discovery.take_errors(fetcher) == []
 
 
 def test_erro_cita_so_as_primeiras_causas(tmp_path: Path) -> None:
-    fetcher._falhas_descoberta["rodovias"] = [f"p{i}: erro" for i in range(8)]
-    _, total, erros = fetcher.download_datasets([], tmp_path)
-    assert total == 1
+    fetcher.discovery.pending["rodovias"] = [
+        discovery.DiscoveryFailure("rodovias", f"p{i}", "erro") for i in range(8)
+    ]
+    erros = discovery.take_errors(fetcher)
     ((eid, msg),) = erros
     assert eid == "descoberta:rodovias"
     assert "p4: erro" in msg and "p5: erro" not in msg
@@ -209,7 +211,7 @@ def _sync_do_plano(tmp_path: Path, plano: Path):
     """Segundo processo: estado limpo, sem listagem (só o plano)."""
     catalog._CACHE.clear()
     catalog._FAILURES.clear()
-    fetcher._falhas_descoberta.clear()
+    fetcher.discovery.pending.clear()
     resumo = tmp_path / "resumo.json"
     res = runner.invoke(
         app,
@@ -243,7 +245,7 @@ def test_check_com_falha_de_descoberta_sai_0_e_grava_o_item_no_plano(
     assert erro["url"].endswith("/dataset/pacote-fora")
     baixar = [i for i in itens if i["action"] == "download"]
     assert [i["entry"]["slug"] for i in baixar] == ["pacote-bom"]
-    assert fetcher._falhas_descoberta == {}  # o check não deixa pendência
+    assert fetcher.discovery.pending == {}  # o check não deixa pendência
 
 
 def test_check_plano_e_sync_from_plan_saem_3_com_o_erro(
@@ -280,12 +282,8 @@ def test_sync_direto_continua_com_o_erro_descoberta_do_grupo(tmp_path: Path) -> 
 
 
 def test_tolerancia_so_vale_dentro_do_check(tmp_path: Path) -> None:
-    from antt_fetcher import plugin
-
-    assert plugin._TOLERANT_LISTING is False
     _check(tmp_path, "rodovias")
-    assert plugin._TOLERANT_LISTING is False  # restaurada
-    entradas = fetcher.listar_grupo("rodovias")
+    entradas = discovery.list_group(fetcher, "rodovias", tolerant=False)
     assert all(e.get("type") != "listing-error" for e in entradas)
 
 
@@ -345,3 +343,28 @@ def test_govbr_saudavel_nao_tem_falha(monkeypatch: pytest.MonkeyPatch) -> None:
     entries = catalog.list_datasets("govbr")
     assert len(entries) == 1
     assert catalog.group_failures("govbr") == []
+
+
+@pytest.mark.parametrize("comando", ["sync", "pipeline"])
+@pytest.mark.parametrize("grupo", ["rodovias", "cargas"])  # falha parcial e total
+def test_dry_run_com_falha_de_descoberta_sai_1(
+    tmp_path: Path, download_simulado: list[str], comando: str, grupo: str
+) -> None:
+    resumo = tmp_path / "resumo.json"
+    res = runner.invoke(
+        app,
+        [
+            comando,
+            grupo,
+            "-o",
+            str(tmp_path / "bruto"),
+            "--dry-run",
+            "--summary-json",
+            str(resumo),
+        ],
+    )
+    assert res.exit_code == 1, res.output
+    erros = json.loads(resumo.read_text())["errors"]
+    assert [e["id"] for e in erros] == [f"descoberta:{grupo}"]
+    assert "pacote-fora" in erros[0]["message"]
+    assert download_simulado == []
